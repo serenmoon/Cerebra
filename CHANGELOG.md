@@ -7,6 +7,64 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 （暂无）
 
+## [5.01.0] - 2026-12-13
+
+**面板主题改用标准 Material Design 3。**
+
+### 为什么改
+
+原主题是 **M2 风格的自定义配色**：只有 9 个色槽，且 `background` / `accent`
+是 M2 概念（M3 已废弃）。缺 M3 的完整角色体系，导致：
+
+- 层级只能靠两级（`#121212` / `#1E1E1E`），卡片、浮层、对话框分不清
+- 没有 `surface-container-*` 五级阶梯
+- `outline` 与 `outline-variant` 未分离（交互边界 vs 装饰分隔混用）
+- 所有 `on-*` 配对色缺失，文字对比度无法保证
+
+### 色值来源（可核验）
+
+色值取自 `D:\project\库\Ui-taste` 规范库，该库已通过 `verify_m3.py`
+与官方 spec 逐项核验：
+
+```
+material-web v0_192 + androidx M3E v0_210
+结果：39 一致 / 0 差异 / 3 跳过（官方未定义，无法机验）
+```
+
+覆盖 shape / elevation / motion / typescale / color / comp / state 六类。
+
+### 改动
+
+- `main.ts` 主题从 9 色槽扩展为 **46 个 M3 角色**（light / dark 各一套）：
+  完整 `primary`–`info` 五色族配对、`surface-container-*` 五级、
+  `outline` / `outline-variant` 分离、`inverse-*`、`focus-ring`
+- **品牌紫保留**：主色族由原 `#7C4DFF` 生成 M3 tonal palette
+  （`light.primary = #6920ff`、`dark.primary = #cdbdff`），不丢品牌识别
+- `background` / `onBackground` 映射到 `surface` / `onSurface`：
+  M3 已废弃这两角色，但 Vuetify 的 `.v-application` 仍在用，显式映射避免回落到默认灰
+
+### Verified
+
+- **对比度全部达标**（16 项，含 light / dark）：
+
+  | 场景 | Light | Dark | 要求 |
+  | --- | --- | --- | --- |
+  | 正文 on-surface / surface | 16.90:1 | 15.00:1 | ≥4.5 |
+  | 次级文字 on-surface-variant | 8.95:1 | 11.19:1 | ≥4.5 |
+  | 主按钮 on-primary / primary | 6.46:1 | 7.69:1 | ≥4.5 |
+  | 主容器配对 | 13.31:1 | 7.28:1 | ≥4.5 |
+  | 主色当文字 / surface | 6.17:1 | 11.21:1 | ≥3.0 |
+
+- `vue-tsc --noEmit` 类型检查通过；`vite build` 成功。
+- 产物核验：`iris.js` 中 M2 的 `accent` 已清除，46 个 M3 角色全部写入。
+- 本地渲染截图确认 `surface-container` 层级生效（页面底 < 卡片 < 选中项）。
+
+### 兼容性
+
+- **纯前端主题变更**，不改任何后端逻辑与数据结构
+- 配置项、API、数据格式全部不变
+- 版本号 `5.00.1 → 5.01.0`（功能更新，`YY` +1）
+
 ## [5.00.1] - 2026-12-12
 
 **把「合并重复能力时的权重约定」写进维护手册，成为硬规则 6。**
