@@ -17,29 +17,66 @@
               {{ uptime }}
             </span>
             <v-spacer />
-            <div class="d-flex flex-wrap ga-1">
-              <v-chip
-                v-for="(state, key) in componentStates"
-                :key="key"
+            <!--
+              全健康时这排 chip 只是在重复「一切正常」，占两行高度却没有信息量。
+              默认折叠成一句摘要，只有存在异常组件时才展开成彩色 chip。
+            -->
+            <v-chip
+              v-if="abnormalComponents.length === 0"
+              size="x-small"
+              variant="text"
+              color="on-surface-variant"
+              :prepend-icon="componentsExpanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+              @click="componentsExpanded = !componentsExpanded"
+            >
+              {{ Object.keys(componentStates).length }} 个组件可用
+            </v-chip>
+            <v-chip
+              v-for="item in abnormalComponents"
+              :key="'ab-' + item.key"
+              size="x-small"
+              :color="getStatusColor(item.state.status)"
+              variant="tonal"
+            >
+              <v-icon
+                :icon="getStatusIcon(item.state.status)"
                 size="x-small"
-                :color="getStatusColor(state.status)"
-                variant="tonal"
-              >
-                <v-icon
-                  :icon="getStatusIcon(state.status)"
+                :class="{ 'animate-spin': item.state.status === 'initializing' }"
+                class="mr-1"
+              />
+              {{ getComponentName(String(item.key)) }}
+              <v-tooltip v-if="item.state.error" activator="parent" location="bottom">
+                <div class="text-caption">
+                  <div class="font-weight-bold mb-1">{{ getErrorTypeName(item.state.error_type) }}</div>
+                  <div>{{ item.state.error }}</div>
+                </div>
+              </v-tooltip>
+            </v-chip>
+            <v-expand-transition>
+              <div v-if="componentsExpanded" class="d-flex flex-wrap ga-1 w-100">
+                <v-chip
+                  v-for="(state, key) in componentStates"
+                  :key="key"
                   size="x-small"
-                  :class="{ 'animate-spin': state.status === 'initializing' }"
-                  class="mr-1"
-                />
-                {{ getComponentName(String(key)) }}
-                <v-tooltip v-if="state.error" activator="parent" location="bottom">
-                  <div class="text-caption">
-                    <div class="font-weight-bold mb-1">{{ getErrorTypeName(state.error_type) }}</div>
-                    <div>{{ state.error }}</div>
-                  </div>
-                </v-tooltip>
-              </v-chip>
-            </div>
+                  :color="getStatusColor(state.status)"
+                  variant="tonal"
+                >
+                  <v-icon
+                    :icon="getStatusIcon(state.status)"
+                    size="x-small"
+                    :class="{ 'animate-spin': state.status === 'initializing' }"
+                    class="mr-1"
+                  />
+                  {{ getComponentName(String(key)) }}
+                  <v-tooltip v-if="state.error" activator="parent" location="bottom">
+                    <div class="text-caption">
+                      <div class="font-weight-bold mb-1">{{ getErrorTypeName(state.error_type) }}</div>
+                      <div>{{ state.error }}</div>
+                    </div>
+                  </v-tooltip>
+                </v-chip>
+              </div>
+            </v-expand-transition>
           </v-card-text>
         </v-card>
       </v-col>
@@ -63,9 +100,9 @@
             <v-card-subtitle class="text-caption">短期记忆 · 消息缓冲</v-card-subtitle>
           </v-card-item>
           <v-card-text v-if="isL1Available" class="memory-content">
-            <div class="d-flex align-baseline ga-2 mb-2">
-              <span class="text-h4 font-weight-bold">{{ l1MaxQueueLength }}</span>
-              <span class="text-caption text-medium-emphasis">条消息</span>
+            <div class="metric-row">
+              <span class="metric-value">{{ l1MaxQueueLength }}</span>
+              <span class="metric-unit">条消息</span>
             </div>
             <v-progress-linear
               v-if="l1MaxCapacity"
@@ -103,9 +140,9 @@
             <v-card-subtitle class="text-caption">长期记忆 · 向量检索</v-card-subtitle>
           </v-card-item>
           <v-card-text v-if="isL2Available" class="memory-content">
-            <div class="d-flex align-baseline ga-2">
-              <span class="text-h4 font-weight-bold">{{ formatNumber(l2TotalCount) }}</span>
-              <span class="text-caption text-medium-emphasis">条记忆</span>
+            <div class="metric-row">
+              <span class="metric-value">{{ formatNumber(l2TotalCount) }}</span>
+              <span class="metric-unit">条记忆</span>
             </div>
             <div class="text-caption text-medium-emphasis mt-1">
               涉及 {{ l2GroupCount }} 个群聊
@@ -129,7 +166,7 @@
         >
           <v-card-item>
             <template #prepend>
-              <v-avatar color="accent" variant="tonal" size="36">
+              <v-avatar color="tertiary" variant="tonal" size="36">
                 <v-icon icon="mdi-graph" size="20" />
               </v-avatar>
             </template>
@@ -137,14 +174,16 @@
             <v-card-subtitle class="text-caption">结构化知识 · 关系网络</v-card-subtitle>
           </v-card-item>
           <v-card-text v-if="isL3Available" class="memory-content">
-            <div class="d-flex ga-4">
-              <div class="text-center">
-                <span class="text-h4 font-weight-bold">{{ formatNumber(kgNodeCount) }}</span>
-                <div class="text-caption">节点</div>
+            <!-- 两个数值必须用分隔符断开：只靠留白时，宽屏下会被读成一个六位数 -->
+            <div class="metric-pair">
+              <div class="metric-pair-item">
+                <span class="metric-value">{{ formatNumber(kgNodeCount) }}</span>
+                <span class="metric-unit">节点</span>
               </div>
-              <div class="text-center">
-                <span class="text-h4 font-weight-bold">{{ formatNumber(kgEdgeCount) }}</span>
-                <div class="text-caption">边</div>
+              <span class="metric-pair-sep" aria-hidden="true">·</span>
+              <div class="metric-pair-item">
+                <span class="metric-value">{{ formatNumber(kgEdgeCount) }}</span>
+                <span class="metric-unit">边</span>
               </div>
             </div>
           </v-card-text>
@@ -193,22 +232,46 @@
                   <th class="text-right">总 Token</th>
                   <th class="text-right">调用次数</th>
                   <th class="text-right">成功</th>
-                  <th class="text-right">失败</th>
-                  <th class="text-right">待结算</th>
-                  <th class="text-right">成功率</th>
+                  <!-- 失败/待结算/成功率只在确实有异常时才占位，全为 0 时是纯噪音 -->
+                  <th v-if="hasAnyFailure" class="text-right">失败</th>
+                  <th v-if="hasAnyPending" class="text-right">待结算</th>
+                  <th v-if="hasAnyFailure" class="text-right">成功率</th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="(stat, module) in tokenStats" :key="module">
+                <tr
+                  v-for="(stat, module) in tokenStats"
+                  :key="module"
+                  :class="{ 'token-row-summary': module === 'global' }"
+                >
                   <td class="font-weight-medium">{{ getModuleName(module) }}</td>
-                  <td class="text-right text-primary">{{ formatNumber(stat.total_input_tokens) }}</td>
-                  <td class="text-right text-secondary">{{ formatNumber(stat.total_output_tokens) }}</td>
-                  <td class="text-right">{{ formatNumber(stat.total_input_tokens + stat.total_output_tokens) }}</td>
+                  <td class="text-right">{{ formatNumber(stat.total_input_tokens) }}</td>
+                  <td class="text-right">{{ formatNumber(stat.total_output_tokens) }}</td>
+                  <td class="text-right font-weight-medium">
+                    {{ formatNumber(stat.total_input_tokens + stat.total_output_tokens) }}
+                  </td>
                   <td class="text-right">{{ stat.total_calls }}</td>
-                  <td class="text-right text-success">{{ stat.successful_calls ?? stat.total_calls }}</td>
-                  <td class="text-right text-error">{{ stat.failed_calls ?? 0 }}</td>
-                  <td class="text-right text-medium-emphasis">{{ stat.pending_calls ?? 0 }}</td>
-                  <td class="text-right">{{ formatSuccessRate(stat) }}</td>
+                  <td class="text-right">{{ stat.successful_calls ?? stat.total_calls }}</td>
+                  <td v-if="hasAnyFailure" class="text-right">
+                    <span v-if="(stat.failed_calls ?? 0) > 0" class="text-error font-weight-medium">
+                      {{ stat.failed_calls }}
+                    </span>
+                    <span v-else class="text-medium-emphasis">0</span>
+                  </td>
+                  <td v-if="hasAnyPending" class="text-right text-medium-emphasis">
+                    {{ stat.pending_calls ?? 0 }}
+                  </td>
+                  <td v-if="hasAnyFailure" class="text-right">
+                    <v-chip
+                      v-if="(stat.failed_calls ?? 0) > 0"
+                      color="error"
+                      variant="tonal"
+                      size="x-small"
+                    >
+                      {{ formatSuccessRate(stat) }}
+                    </v-chip>
+                    <span v-else class="text-medium-emphasis">{{ formatSuccessRate(stat) }}</span>
+                  </td>
                 </tr>
               </tbody>
             </v-table>
@@ -338,6 +401,26 @@ const componentStates = computed(() => statsStore.componentStates)
 const systemStats = computed(() => statsStore.systemStats)
 const tokenStats = computed((): Record<string, TokenStats> => statsStore.tokenStats || {})
 const kgStats = computed(() => statsStore.kgStats)
+
+// 组件健康列表默认折叠：全健康时那排 chip 只是在重复「一切正常」。
+const componentsExpanded = ref(false)
+
+/** 非正常状态的组件。为空时状态条只显示一句摘要。 */
+const abnormalComponents = computed(() => {
+  return Object.entries(componentStates.value || {})
+    .filter(([, state]) => state.status !== 'available')
+    .map(([key, state]) => ({ key, state }))
+})
+
+/** 是否存在失败调用。全为 0 时「失败/成功率」两列不显示。 */
+const hasAnyFailure = computed(() => {
+  return Object.values(tokenStats.value || {}).some((s) => (s.failed_calls ?? 0) > 0)
+})
+
+/** 是否存在待结算。全为 0 时该列不显示。 */
+const hasAnyPending = computed(() => {
+  return Object.values(tokenStats.value || {}).some((s) => (s.pending_calls ?? 0) > 0)
+})
 
 const globalStatusColor = computed(() => {
   const status = statsStore.globalStatus
@@ -630,6 +713,64 @@ onUnmounted(() => {
   min-height: 72px;
 }
 
+/*
+ * 数值 + 单位：三张卡片统一基线。
+ * 数字用 M3 typescale 的 headline-small，单位降级到 label-medium +
+ * on-surface-variant —— 层级差来自字号与角色，而不是各自堆一套 text-h4。
+ */
+.metric-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.metric-value {
+  font-size: 2rem;
+  line-height: 1.15;
+  font-weight: 500;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--v-theme-on-surface));
+}
+
+.metric-unit {
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  color: rgb(var(--v-theme-on-surface-variant));
+}
+
+/*
+ * 双数值（L3 节点 / 边）。
+ * 中间必须有分隔符：只靠 gap 时两个六位数在宽屏下会被读成一个数。
+ * 不用 flex-wrap —— 折行会把分隔符留在上一行末尾，比不换行更难读。
+ */
+.metric-pair {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.metric-pair-item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* 双数值并排时整体降一档，避免三列布局下撑破卡片 */
+.metric-pair-item .metric-value {
+  font-size: 1.625rem;
+}
+
+.metric-pair-sep {
+  font-size: 1.25rem;
+  line-height: 1;
+  color: rgb(var(--v-theme-outline));
+  user-select: none;
+}
+
 .status-text-unavailable {
   font-size: 0.75rem;
   color: rgb(var(--v-theme-error));
@@ -652,6 +793,20 @@ onUnmounted(() => {
 /* token 表格在 iris-table 基础上做轻量装饰 */
 .token-table {
   font-variant-numeric: tabular-nums;
+}
+
+/*
+ * 汇总行（全局）需要视觉锚点，否则想找总量时得逐行扫。
+ * 用 surface-container-high 底 + 上下描边把它从明细里拎出来。
+ */
+.token-row-summary {
+  background: rgb(var(--v-theme-surface-container-high));
+  font-weight: 600;
+}
+
+.token-row-summary :deep(td) {
+  border-top: 1px solid rgb(var(--v-theme-outline-variant));
+  border-bottom: 1px solid rgb(var(--v-theme-outline-variant));
 }
 
 .type-label {
