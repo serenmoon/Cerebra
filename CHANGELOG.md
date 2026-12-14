@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 （暂无）
 
+## [1.1.4] - 2026-12-14
+
+**版本号改用严格 semver（1.01.3 → 1.1.4），修复插件市场发布校验。**
+
+### 问题
+
+AstrBot 插件市场「通过 GitHub 仓库发布」第 2 步确认发布时报错：
+
+```
+Version 必须是合法 semver，例如 1.2.3。
+```
+
+原因：旧版本号 `1.01.3` 的 minor 带前导零 —— semver 规范不允许
+数字标识符有前导零（`01` 非法）。
+
+### 修复
+
+- `metadata.yaml` 的 `version` 改为 `1.1.4`（严格 semver）
+- README 当前版本同步为 `1.1.4`
+- 守卫 `test_metadata_version_uses_fork_scheme` 改为严格 semver 正则
+  `(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)`，禁止前导零
+- FORK.md §5 / MAINTENANCE.md 规则 5 的版本规则同步为严格 semver
+
+### 为什么是 1.1.4 而不是 1.1.3
+
+AstrBot 的 `VersionComparator` 按整数比较：`1.01.3` → [1,1,3]，
+`1.1.3` → [1,1,3]，两者被判**相等** —— 已装 `1.01.3` 的用户收不到更新提示。
+取 `1.1.4` 严格大于 `1.01.3`，保证更新通道仍通。
+
 ## [1.01.3] - 2026-12-14
 
 **修复 L2 批量导入因 DashScope 单批上限失败：729 条全被记成 skipped。**

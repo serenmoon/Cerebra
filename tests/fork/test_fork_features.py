@@ -166,9 +166,10 @@ def test_metadata_version_uses_fork_scheme():
         "version 必须加引号：YAML 会把 1.00 解析成浮点数 1.0，"
         "AstrBot 更新时校验「version 必须是非空字符串」会直接失败"
     )
-    assert re.fullmatch(r"\d+\.\d{1,2}(\.\d+)?", version), (
-        f"版本号 {version} 不符合 Fork 规则（三段式 X.YY.Z）："
-        "大版本进 X，功能更新是 YY 两位（4.00.0 → 4.01.0），修复 +0.00.1"
+    assert re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", version), (
+        f"版本号 {version} 不是合法 semver：三段都是非负整数且不得有前导零"
+        "（1.01.3 无效，应为 1.1.3）。AstrBot 插件市场发布要求严格 semver，"
+        "例 1.2.3。"
     )
     assert not version.startswith("3."), "插件版本号不要沿用上游 3.x"
     assert version in _read("README.md"), "README 没有引用 metadata.yaml 里的当前版本号"
