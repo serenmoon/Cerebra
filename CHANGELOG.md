@@ -7,6 +7,68 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 （暂无）
 
+## [1.01.0] - 2026-12-14
+
+**新增「配置体检」页：检测功能之间、功能与宿主之间的冲突，冲突项变灰。**
+
+### 为什么需要
+
+有些配置组合单独看都合法，凑在一起就**静默失效**：
+
+| 组合 | 后果 |
+| --- | --- |
+| 上下文接管开着 + L1 缓冲关着 | 接管清空了宿主历史，L1 又不提供，模型**连「刚才说了什么」都不知道** |
+| 纯 @ 回复开着 + 宿主 `empty_mention_waiting` 也开着 | 消息先被宿主内置处理器接走，插件接管收不到，**装了等于没装** |
+| 主动回复总开关关着 + 子开关开着 | 用户以为开了，实际不触发 |
+| 情绪/知识层主开关关着 + 子项开着 | 同上 |
+
+这些都不是崩溃，是「看起来在工作，其实没生效」——最难排查。此前只在启动时
+写一条日志，用户看不到，配置项也不会变灰。
+
+### Added
+
+**后端规则引擎** `cerebra/config/health_check.py`
+
+- 纯函数，只读配置、不改任何值（守卫断言禁止出现写配置调用）
+- 每条结论带 `rule_id` / `severity` / `keys` / `suggestion`
+- 严重度分三档：`error`（功能实际不生效）、`warning`（生效但可能与预期不符）、
+  `info`（可优化，不阻断）
+- 输出 `config_snapshot`，前端据此把冲突项置灰
+- 拿不到宿主设置时**降级为「无法确认」而非误报**
+
+**API** `GET /astrbot_plugin_cerebra/health/config`
+
+**前端「配置体检」页**（左侧导航新增入口）
+
+- 顶部总览：错误/警告/提示计数
+- 逐条问题卡片：标题、说明、修复建议、涉及的配置项
+- 底部「配置状态」：把相关配置项列成开关，**冲突项置灰 + 名称划掉 + 标注「不生效」**
+
+### Verified
+
+- 新增 **24 项测试**（`tests/config/test_health_check.py`），全部通过
+- 守卫 57 → **59 项**，新增 2 条：体检引擎/路由/页面三者缺一不可、
+  规则 ID 稳定性
+- 全量 `pytest tests/`：**2157 passed, 18 failed**，
+  失败集合与改动前逐条一致，**零新增回归**
+- 端到端验证 6 个场景，四类冲突全部正确识别：
+
+  | 场景 | 结果 |
+  | --- | --- |
+  | 全部正常 | `ok=True`，无 finding |
+  | 接管开 + L1 关 | `error: context_takeover_without_l1` |
+  | 纯@ + 宿主拦截 | `error: pure_at_blocked_by_host` |
+  | 主动回复主关子开 | `error: proactive_master_off` + `warning: private_enabled_empty_whitelist` |
+  | 情绪+知识主关子开 | 两条 `warning` |
+  | 私聊开但白名单空 | `warning: private_enabled_empty_whitelist` |
+
+- `vue-tsc --noEmit` 通过；`vite build` 成功，`HealthCheckView-*.js` 已产出
+
+### 兼容性
+
+纯新增功能，不改任何既有配置项的语义与默认值。
+版本号 `1.00.0 → 1.01.0`（功能更新，`YY` +1）。
+
 ## [1.00.0] - 2026-12-14
 
 **独立仓库重启：全项目更名为 Cerebra，标识符改为 `astrbot_plugin_cerebra`。**

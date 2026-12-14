@@ -110,6 +110,7 @@ const navItems = [
   { to: '/reply-control', title: '主动回复', icon: 'mdi-robot' },
   { to: '/brain', title: '大脑状态', icon: 'mdi-brain' },
   { to: '/run-log', title: '运行日志', icon: 'mdi-text-box-search-outline' },
+  { to: '/health-check', title: '配置体检', icon: 'mdi-stethoscope' },
   { to: '/hidden-config', title: '隐藏参数', icon: 'mdi-cog-outline' }
 ]
 

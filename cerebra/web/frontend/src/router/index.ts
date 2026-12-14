@@ -12,7 +12,8 @@ const viewLoaders = {
   replyControl: () => import('@/views/ReplyControlView.vue'),
   runLog: () => import('@/views/RunLogView.vue'),
   brain: () => import('@/views/BrainView.vue'),
-  hiddenConfig: () => import('@/views/HiddenConfigView.vue')
+  hiddenConfig: () => import('@/views/HiddenConfigView.vue'),
+  healthCheck: () => import('@/views/HealthCheckView.vue')
 }
 
 // AstrBot 插件 Page 的资源 asset_token 有效期很短。生产环境启动后立即在
@@ -92,6 +93,12 @@ const routes: RouteRecordRaw[] = [
     name: 'Brain',
     component: viewLoaders.brain,
     meta: { title: '大脑状态', icon: 'mdi-brain' }
+  },
+  {
+    path: '/health-check',
+    name: 'HealthCheck',
+    component: viewLoaders.healthCheck,
+    meta: { title: '配置体检', icon: 'mdi-stethoscope' }
   },
   {
     path: '/hidden-config',

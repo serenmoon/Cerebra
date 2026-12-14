@@ -14,6 +14,8 @@ Web 模块 - 通过 AstrBot Plugin Pages 提供管理界面
 
 from ..core import get_logger
 
+PLUGIN_NAME = "astrbot_plugin_cerebra"
+
 logger = get_logger("web")
 
 __all__ = [
@@ -33,6 +35,7 @@ def register_all_routes(context) -> None:
     from .routes.learning import register_learning_routes
     from .routes.persona_evolution import register_persona_evolution_routes
     from .routes.brain import register_brain_routes
+    from .routes.health_check_routes import register_health_check_apis
 
     register_memory_routes(context)
     register_profile_routes(context)
@@ -45,5 +48,6 @@ def register_all_routes(context) -> None:
     register_learning_routes(context)
     register_persona_evolution_routes(context)
     register_brain_routes(context)
+    register_health_check_apis(context, PLUGIN_NAME)
 
     logger.info("所有 Web API 路由已注册")

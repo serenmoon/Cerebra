@@ -958,3 +958,92 @@ def test_plugin_identifier_rename_is_consistent():
         "迁移脚本的 NEW_NAME 不是新标识符"
     )
     assert "--rollback" in body, "迁移脚本缺少回滚能力"
+
+
+# ======================================================================
+# 配置体检（1.01.0）
+#
+# 有些配置组合单独看合法，凑一起就静默失效（接管开着 + L1 关着 = 模型
+# 看不到历史；纯 @ 回复开着 + 宿主也开着 = 功能收不到消息）。
+# 这类问题不报错、最难排查，所以做成可观察的体检项。
+# ======================================================================
+
+
+def test_config_health_check_exists_and_covers_key_conflicts():
+    """体检引擎、API 路由、前端页面三者缺一不可。"""
+    engine = ROOT / "cerebra/config/health_check.py"
+    assert engine.exists(), "缺少配置体检引擎"
+    body = engine.read_text(encoding="utf-8-sig")
+
+    # 四类约定要检测的冲突，各钉一条
+    assert "context_takeover_without_l1" in body, (
+        "缺少「上下文接管 vs L1 缓冲」检测"
+    )
+    assert "pure_at_blocked_by_host" in body, (
+        "缺少「纯 @ 回复 vs 宿主设置」检测"
+    )
+    assert "proactive_master_off" in body, (
+        "缺少「主动回复主开关 vs 子开关」检测"
+    )
+    # 情绪/知识层走同一个通用规则，断言规则函数与主键在位
+    assert "_rule_emotion_children" in body and "_rule_kb_children" in body, (
+        "缺少「情绪/知识层主开关 vs 子项」检测"
+    )
+    assert '"emotion.enable"' in body and '"kb.enable"' in body, (
+        "情绪/知识层规则没有绑定主开关键"
+    )
+
+    # 体检必须只读：不能有写配置的调用
+    for forbidden in ("config.save", "config.update", "set_value", "update_hidden"):
+        assert forbidden not in body, (
+            f"配置体检不应修改配置（发现 {forbidden}），它必须只读"
+        )
+
+    # 必须能给出配置快照，前端据此置灰
+    assert "config_snapshot" in body, "体检结果缺少 config_snapshot，前端无法置灰"
+
+    # 路由
+    routes = ROOT / "cerebra/web/routes/health_check_routes.py"
+    assert routes.exists(), "缺少配置体检 API 路由"
+    assert "health/config" in routes.read_text(encoding="utf-8-sig"), (
+        "体检 API 路径不是 health/config"
+    )
+
+    # 前端
+    view = ROOT / "cerebra/web/frontend/src/views/HealthCheckView.vue"
+    assert view.exists(), "缺少配置体检前端页面"
+    view_body = view.read_text(encoding="utf-8-sig")
+    assert "config-row-disabled" in view_body, (
+        "体检页没有置灰样式，冲突项不会变灰"
+    )
+
+
+def test_config_health_check_rule_ids_are_stable():
+    """规则 ID 必须稳定：前端按 rule_id 去重、日志按它检索。
+
+    守卫脚本不注册包名（无法 import），所以这里做静态检查：
+    固定规则用字面量 ID，主开关规则用「主键点转下划线 + _off」的拼接，
+    两条路径都要在源码里可辨认。
+    """
+    body = _read("cerebra/config/health_check.py")
+
+    # 固定规则：字面量 ID 必须出现在源码
+    for rule_id in (
+        "context_takeover_without_l1",
+        "pure_at_blocked_by_host",
+        "pure_at_host_setting_unknown",
+        "proactive_master_off",
+        "image_parsing_off_with_provider",
+        "private_enabled_empty_whitelist",
+    ):
+        assert rule_id in body, f"规则 ID {rule_id} 不在源码中"
+
+    # 主开关规则：拼接表达式必须在位（emotion.enable -> emotion_enable_off）
+    assert "master_key.replace" in body, (
+        "主开关规则没有用「点转下划线」拼接 ID，改动会让既有 rule_id 失效"
+    )
+    assert '_off' in body, "主开关规则缺少 _off 后缀"
+
+    # 体检入口签名必须接受 host_settings（宿主冲突检测依赖它）
+    assert "def check_config(" in body
+    assert "host_settings" in body, "体检入口不接受宿主设置，无法检测与宿主的冲突"
