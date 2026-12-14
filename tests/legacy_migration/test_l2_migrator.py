@@ -203,8 +203,12 @@ class TestMigrateL2WithStub:
         added = component_manager.get_component("l2_memory").added
         assert len(added) == 5
 
-        first = added[0]
-        assert first["content"] == "旧记忆内容 0"
+        # 批量导入按 persona 分组后再写，因此 added 的顺序不再是原始顺序。
+        # 但每条的内容、persona 归属、skip_dedup 与 metadata 必须正确。
+        by_content = {x["content"]: x for x in added}
+        assert len(by_content) == 5, "内容有重复或丢失"
+
+        first = by_content["旧记忆内容 0"]
         assert first["persona_id"] == "default"
         assert first["skip_dedup"] is True  # 保真导入，不去重
         meta = first["metadata"]
@@ -212,8 +216,9 @@ class TestMigrateL2WithStub:
         assert meta["kg_processed"] is True
         assert meta["timestamp"] == "2025-01-01T00:00:00"
 
-        # 奇数条目 persona_id 为 yuki
-        assert added[1]["persona_id"] == "yuki"
+        # 奇数条目 persona_id 为 yuki（按内容定位，不依赖顺序）
+        assert by_content["旧记忆内容 1"]["persona_id"] == "yuki"
+        assert by_content["旧记忆内容 3"]["persona_id"] == "yuki"
 
     @pytest.mark.asyncio
     async def test_batching_and_progress(

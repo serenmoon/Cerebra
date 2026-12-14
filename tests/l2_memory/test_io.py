@@ -223,6 +223,12 @@ class TestMemoryImporter:
         adapter = Mock(spec=L2MemoryAdapter)
         adapter.is_available = True
         adapter._persona_id = "default"
+        # 导入走批量接口（一次 Embedding 请求处理多条），
+        # 默认返回与输入等长的 ID 列表；单条 add_memory 保留给降级路径
+        async def _bulk(items, *, skip_dedup=False, persona_id="default"):
+            return [f"mem_{i}" for i in range(len(items))]
+
+        adapter.add_memories_bulk = AsyncMock(side_effect=_bulk)
         return adapter
 
     @pytest.fixture
@@ -475,9 +481,12 @@ class TestMemoryImporter:
         importer = MemoryImporter(mock_adapter)
         await importer.import_entries(entries)
 
-        calls = mock_adapter.add_memory.call_args_list
-        assert calls[0].kwargs["persona_id"] == "yuki"
-        assert calls[1].kwargs["persona_id"] == "aria"
+        # 走批量接口后按 persona 分组，每组一次调用
+        calls = mock_adapter.add_memories_bulk.call_args_list
+        personas = sorted(c.kwargs["persona_id"] for c in calls)
+        assert personas == ["aria", "yuki"], (
+            f"应按 persona 分组批量导入，实际 persona: {personas}"
+        )
 
     @pytest.mark.asyncio
     async def test_skip_duplicates_false_passes_skip_dedup_true(

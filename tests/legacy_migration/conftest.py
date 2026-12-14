@@ -56,6 +56,31 @@ class FakeL2Adapter:
         )
         return memory_id
 
+    async def add_memories_bulk(
+        self,
+        items,
+        *,
+        skip_dedup: bool = False,
+        persona_id: str = "default",
+    ):
+        """批量导入通道：逐条记录到 added，保持与 add_memory 相同的可观察结果。"""
+        if not self.is_available:
+            return [None] * len(items)
+        ids = []
+        for content, metadata in items:
+            memory_id = f"mem_{len(self.added):06d}"
+            self.added.append(
+                {
+                    "id": memory_id,
+                    "content": content,
+                    "metadata": metadata or {},
+                    "persona_id": persona_id,
+                    "skip_dedup": skip_dedup,
+                }
+            )
+            ids.append(memory_id)
+        return ids
+
 
 class FakeL3Adapter:
     """模拟 L3KGAdapter（记录 add_node/add_edge 调用）"""

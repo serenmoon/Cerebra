@@ -455,7 +455,12 @@ class MemoryImporter:
     async def import_entries(
         self, entries: List[MemoryEntry], skip_duplicates: bool = True
     ) -> ImportStats:
-        """直接导入记忆条目
+        """直接导入记忆条目。
+
+        性能：走 ``add_memories_bulk`` 而不是逐条 ``add_memory``。
+        逐条导入会让每条记忆各发一次 Embedding 请求——729 条就是 729 次
+        模型调用，这是导入慢的根因。批量接口按 ``l2_embedding_batch_size``
+        （默认 25）分批，请求数降到约 1/25。
 
         Args:
             entries: 记忆条目列表
@@ -469,15 +474,48 @@ class MemoryImporter:
         skipped_count = 0
         error_count = 0
 
-        for entry in entries:
-            try:
-                memory_id = await self._adapter.add_memory(
-                    entry.content,
-                    entry.metadata,
-                    skip_dedup=not skip_duplicates,
-                    persona_id=entry.persona_id,
-                )
+        if not entries:
+            return ImportStats(
+                total_count=0,
+                imported_count=0,
+                skipped_count=0,
+                error_count=0,
+                import_time=datetime.now().isoformat(),
+            )
 
+        # 按 persona 分组：批量接口只接受单一 persona_id
+        by_persona: Dict[str, List[MemoryEntry]] = {}
+        for entry in entries:
+            by_persona.setdefault(entry.persona_id or "default", []).append(entry)
+
+        for persona_id, group in by_persona.items():
+            items = [(e.content, e.metadata) for e in group]
+            try:
+                ids = await self._adapter.add_memories_bulk(
+                    items,
+                    skip_dedup=not skip_duplicates,
+                    persona_id=persona_id,
+                )
+            except Exception as e:
+                # 整批失败时降级为逐条，保证能导入的部分不丢
+                logger.warning(
+                    f"批量导入 persona={persona_id} 失败（{e}），降级为逐条导入"
+                )
+                ids = []
+                for entry in group:
+                    try:
+                        mid = await self._adapter.add_memory(
+                            entry.content,
+                            entry.metadata,
+                            skip_dedup=not skip_duplicates,
+                            persona_id=entry.persona_id,
+                        )
+                        ids.append(mid)
+                    except Exception as inner:
+                        logger.error(f"导入条目失败：{inner}")
+                        ids.append(None)
+
+            for memory_id in ids:
                 if memory_id:
                     imported_count += 1
                 else:
@@ -485,10 +523,6 @@ class MemoryImporter:
                         skipped_count += 1
                     else:
                         error_count += 1
-
-            except Exception as e:
-                logger.error(f"导入条目失败：{e}")
-                error_count += 1
 
         return ImportStats(
             total_count=total_count,

@@ -76,6 +76,9 @@ class L3KGAdapter(Component):
         super().__init__()
         self._init_mode = InitMode.EAGER
         self._db_lock = threading.RLock()
+        # 批量导入期间置真：_db_write 只执行不提交，由导入流程统一提交一次。
+        # 否则 695 节点 + 693 边会各自提交事务，导入耗时随记录数线性上升。
+        self._defer_commit = False
 
     @property
     def name(self) -> str:
@@ -2254,7 +2257,11 @@ class L3KGAdapter(Component):
             }
 
     async def import_from_data(self, data: dict, skip_duplicates: bool = True) -> dict:
-        """从数据字典导入知识图谱"""
+        """从数据字典导入知识图谱。
+
+        性能：导入期间关闭逐条提交（``_defer_commit``），全部写完后统一提交
+        一次。否则 695 节点 + 693 边会各提交一次事务，耗时随记录数线性上升。
+        """
         if not self._is_available:
             return {
                 "imported_nodes": 0,
@@ -2266,6 +2273,31 @@ class L3KGAdapter(Component):
         nodes_data = data.get("nodes", [])
         edges_data = data.get("edges", [])
 
+        imported_nodes = 0
+        imported_edges = 0
+        skipped_nodes = 0
+        skipped_edges = 0
+        error_count = 0
+
+        self._defer_commit = True
+        try:
+            result = await self._import_nodes_and_edges(nodes_data, edges_data)
+        finally:
+            # 无论成功失败都恢复并提交，避免写入滞留未落盘
+            self._defer_commit = False
+            try:
+                with self._db_lock:
+                    if self._db is not None:
+                        self._db.commit()
+            except Exception as exc:
+                logger.warning(f"导入后提交失败：{exc}")
+
+        return result
+
+    async def _import_nodes_and_edges(
+        self, nodes_data: list, edges_data: list
+    ) -> dict:
+        """导入节点与边的实际循环（调用方需已置 _defer_commit）。"""
         imported_nodes = 0
         imported_edges = 0
         skipped_nodes = 0
@@ -2353,10 +2385,15 @@ class L3KGAdapter(Component):
             return self._db.execute(sql, params)
 
     def _db_write(self, sql: str, params=()):
-        """线程安全的 DB 写操作（INSERT/UPDATE/DELETE + COMMIT）"""
+        """线程安全的 DB 写操作（INSERT/UPDATE/DELETE + COMMIT）
+
+        导入期间（``_defer_commit`` 为真）只执行不提交，由外层一次性提交，
+        避免上千条记录各提交一次事务。
+        """
         with self._db_lock:
             self._db.execute(sql, params)
-            self._db.commit()
+            if not getattr(self, "_defer_commit", False):
+                self._db.commit()
 
     def _db_writes(self, statements: list[tuple[str, tuple]]):
         """线程安全的批量写操作"""
