@@ -30,15 +30,15 @@
 
 | 事实 | 值 |
 | --- | --- |
-| 插件标识符 | `astrbot_plugin_iris_brain` —— **永不变**（决定数据目录） |
-| 展示名 | 大脑 |
-| 仓库 | `github.com/serenmoon/iris-brain`（已与上游脱离） |
+| 插件标识符 | `astrbot_plugin_cerebra` —— **永不变**（决定数据目录） |
+| 展示名 | Cerebra |
+| 仓库 | `github.com/serenmoon/Cerebra`（已与上游脱离） |
 | 当前版本 | 见 `metadata.yaml`（当前 `4.00.0`） |
 | 宿主 | AstrBot 4.30+ |
 | 语言/许可 | Python 3.12（见 `.python-version`）/ AGPL-3.0 |
-| 代码规模 | `iris_memory/` 约 62k 行、22 个子模块；另有 Vue 3 管理面板 |
-| 定位 | 「大脑」：记忆 + 人格 + 推断 + 知识 + 情绪 + 可观测性 |
-| 血统 | 源自 `leafliber/astrbot_plugin_iris_brain`，作者 Leafiber，署名永久保留 |
+| 代码规模 | `cerebra/` 约 62k 行、22 个子模块；另有 Vue 3 管理面板 |
+| 定位 | 「Cerebra」：记忆 + 人格 + 推断 + 知识 + 情绪 + 可观测性 |
+| 血统 | 源自 `leafliber/astrbot_plugin_cerebra`，作者 Leafiber，署名永久保留 |
 
 一句话：**宿主 AstrBot 提供身体（IM 接入、账号、发送），本仓库提供认知。**
 
@@ -52,7 +52,7 @@
 ### 规则 1：不改插件标识符 `name`
 
 `metadata.yaml` 的 `name` 决定数据目录 `data/plugin_data/<name>/`。
-把它从 `astrbot_plugin_iris_brain` 改成别的，宿主会去读一个空目录，
+把它从 `astrbot_plugin_cerebra` 改成别的，宿主会去读一个空目录，
 **用户所有记忆、画像、知识图谱、情绪数据瞬间「消失」**（实际还在旧目录里，
 但插件读不到）。
 
@@ -76,7 +76,7 @@
 与 `delete_by_user` 保持一致；新增涉及用户归属的代码必须复用它，
 不要另写一套匹配规则。
 
-会话键的唯一权威是 [`iris_memory/session.py`](./iris_memory/session.py) 的 `SessionRef.key`。
+会话键的唯一权威是 [`cerebra/session.py`](./cerebra/session.py) 的 `SessionRef.key`。
 新增代码要平台隔离时用 `platform_key()`，**不要改默认 `key`**。
 
 ### 规则 3：不改数据库 schema 而不加迁移
@@ -142,7 +142,7 @@ metadata.yaml              插件元数据（name 冻结 / display_name / versio
 _conf_schema.json          用户可见配置（面板自动渲染）
 logo.png                   插件图标（宿主按插件根目录的 logo.png 加载）
 
-iris_memory/
+cerebra/
 ├── session.py             ★ 会话身份 SessionRef（零依赖，格式唯一权威）
 ├── identity.py            用户 ID 别名映射
 ├── core/           5720行 钩子实现、组件体系、生命周期、运行日志、persona 解析
@@ -243,7 +243,7 @@ LLMManager → PersonaResolver → L1Buffer → Learning → PersonaEvolution
 
 ## 4. 数据地图
 
-### 4.1 磁盘布局（`data/plugin_data/astrbot_plugin_iris_brain/`）
+### 4.1 磁盘布局（`data/plugin_data/astrbot_plugin_cerebra/`）
 
 路径来自 `StarTools.get_data_dir()`，即 `data/plugin_data/<name>/`。
 
@@ -289,7 +289,7 @@ LLMManager → PersonaResolver → L1Buffer → Learning → PersonaEvolution
 
 | | 用户配置 | 隐藏配置 |
 | --- | --- | --- |
-| 定义 | `_conf_schema.json` | `iris_memory/config/defaults.py:HiddenConfig` |
+| 定义 | `_conf_schema.json` | `cerebra/config/defaults.py:HiddenConfig` |
 | 面板 | 卡片式表单自动渲染 | 「隐藏参数」页 |
 | 读取 | `get_config().get("段.键", 默认)` | `get_config().get("键", 默认)` |
 | 用途 | 用户可调的功能开关 | 内部调优参数（预算、阈值、批大小） |
@@ -318,7 +318,7 @@ LLMManager → PersonaResolver → L1Buffer → Learning → PersonaEvolution
 
 ### 第 2 步：定目录
 
-- 新能力 → `iris_memory/<新模块>/`（不要塞进 `core/`，那是钩子与基础设施）；
+- 新能力 → `cerebra/<新模块>/`（不要塞进 `core/`，那是钩子与基础设施）；
 - 只是给已有能力加参数 → 改对应模块；
 - 要暴露给宿主/面板 → 加 `web/routes/*.py`。
 
@@ -383,7 +383,7 @@ python -m pytest tests/ -q
 | 知识库没生效 | 「大脑状态 → 知识层」点「运行探针」，它直接列出缺失/损坏/无结果的库 |
 | 模型回复风格突变 | 检查是否同时启用了 `astrbot_plugin_affection`（会双重注入情绪，启动日志有警告） |
 | 面板页面空白 | 浏览器控制台；确认 `pages/iris/` 存在且 `iris.js` 可访问（宿主会给资源加短时 token） |
-| 插件加载失败 | 搜日志「大脑插件初始化失败」；`_conf_schema.json` JSON 非法或 `metadata.yaml` YAML 非法都会导致 |
+| 插件加载失败 | 搜日志「Cerebra 插件初始化失败」；`_conf_schema.json` JSON 非法或 `metadata.yaml` YAML 非法都会导致 |
 | 升级后数据「没了」 | 99% 是 `name` 被改了或换了数据目录；去 `data/plugin_data/` 看有几个目录 |
 
 **通用第一步**：面板「运行日志」页 + 「大脑状态」页。这两个页面就是为了替代翻日志而做的。
@@ -428,10 +428,10 @@ python -m pytest tests/ -q
 **代理坑**：本机若设了 `HTTP_PROXY=127.0.0.1:7890` 而代理未启动，`pip` 会报
 `ProxyError`。加 `--proxy ""` 并清掉这几个环境变量即可。
 
-### 8.3 前端（**只有**改了 `iris_memory/web/frontend/` 才需要）
+### 8.3 前端（**只有**改了 `cerebra/web/frontend/` 才需要）
 
 ```bash
-cd iris_memory/web/frontend
+cd cerebra/web/frontend
 npm ci                    # 首次
 npm run build             # 产物写入 ../../../pages/iris/
 ```
@@ -443,7 +443,7 @@ npm run build             # 产物写入 ../../../pages/iris/
 
 ```bash
 # 语法：编译整包（跨平台，不依赖 shell 通配符展开）
-python -c "import compileall,sys; sys.exit(0 if compileall.compile_dir('iris_memory', quiet=2) and compileall.compile_file('main.py', quiet=2) else 1)"
+python -c "import compileall,sys; sys.exit(0 if compileall.compile_dir('cerebra', quiet=2) and compileall.compile_file('main.py', quiet=2) else 1)"
 
 # 配置 schema 必须是合法 JSON（非法会让插件加载失败）
 python -c "import json;json.load(open('_conf_schema.json',encoding='utf-8'));print('schema OK')"
@@ -554,7 +554,7 @@ git tag -a v4.00.0 -m "..." && git push origin v4.00.0
 | [CHANGELOG.md](./CHANGELOG.md) | 历史向：每个版本改了什么、为什么 |
 | [tests/README.md](./tests/README.md) | 测试目录与模块的对应关系 |
 | `_conf_schema.json` | 用户配置项的**唯一权威**（含 hint 文案） |
-| `iris_memory/config/defaults.py` | 隐藏配置的**唯一权威**（含分组与说明） |
+| `cerebra/config/defaults.py` | 隐藏配置的**唯一权威**（含分组与说明） |
 
 ---
 

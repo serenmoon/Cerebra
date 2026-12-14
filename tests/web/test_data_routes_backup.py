@@ -6,17 +6,17 @@ from types import SimpleNamespace
 import pytest
 from quart import Quart
 
-from astrbot_plugin_iris_brain.iris_memory.config import init_config
-from astrbot_plugin_iris_brain.iris_memory.config.config import reset_config
-from astrbot_plugin_iris_brain.iris_memory.learning.storage import LearningStorage
-from astrbot_plugin_iris_brain.iris_memory.persona_evolution import PersonaEvolutionStorage
-from astrbot_plugin_iris_brain.iris_memory.persona_evolution.storage import (
+from astrbot_plugin_cerebra.cerebra.config import init_config
+from astrbot_plugin_cerebra.cerebra.config.config import reset_config
+from astrbot_plugin_cerebra.cerebra.learning.storage import LearningStorage
+from astrbot_plugin_cerebra.cerebra.persona_evolution import PersonaEvolutionStorage
+from astrbot_plugin_cerebra.cerebra.persona_evolution.storage import (
     PE_EXPORT_VERSION,
 )
-from astrbot_plugin_iris_brain.iris_memory.web.routes import data_routes
+from astrbot_plugin_cerebra.cerebra.web.routes import data_routes
 from tests.persona_evolution.conftest import make_job, seed_samples
 
-DATA_PREFIX = "/astrbot_plugin_iris_brain/data"
+DATA_PREFIX = "/astrbot_plugin_cerebra/data"
 
 
 class FakeWebContext:

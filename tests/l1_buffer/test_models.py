@@ -1,7 +1,7 @@
 """L1 数据模型测试"""
 
 from datetime import datetime
-from astrbot_plugin_iris_brain.iris_memory.l1_buffer.models import (
+from astrbot_plugin_cerebra.cerebra.l1_buffer.models import (
     ContextMessage,
     SegmentedMessageQueue,
     MessageQueue,

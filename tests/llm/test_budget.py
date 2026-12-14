@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from astrbot_plugin_iris_brain.iris_memory.llm.budget import LLMCallBudget, LLMCallBudgetExceeded
+from astrbot_plugin_cerebra.cerebra.llm.budget import LLMCallBudget, LLMCallBudgetExceeded
 
 
 @pytest.mark.asyncio

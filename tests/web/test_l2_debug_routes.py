@@ -6,9 +6,9 @@ from unittest.mock import AsyncMock
 import pytest
 from quart import Quart
 
-from astrbot_plugin_iris_brain.iris_memory.web.routes import memory as memory_routes
+from astrbot_plugin_cerebra.cerebra.web.routes import memory as memory_routes
 
-PREFIX = "/astrbot_plugin_iris_brain/memory"
+PREFIX = "/astrbot_plugin_cerebra/memory"
 
 
 class FakeWebContext:

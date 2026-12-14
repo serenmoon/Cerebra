@@ -5,12 +5,12 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
-from astrbot_plugin_iris_brain.iris_memory.profile.analyzer import (
+from astrbot_plugin_cerebra.cerebra.profile.analyzer import (
     ProfileAnalysisError,
     ProfileAnalyzer,
 )
 
-ANALYZER_CONFIG = "astrbot_plugin_iris_brain.iris_memory.profile.analyzer.get_config"
+ANALYZER_CONFIG = "astrbot_plugin_cerebra.cerebra.profile.analyzer.get_config"
 GROUP = {"id": "g1", "tier": "mid", "messages": ["m"], "profile": {}}
 USER = {"id": "u1", "tier": "mid", "messages": ["m"], "profile": {}}
 

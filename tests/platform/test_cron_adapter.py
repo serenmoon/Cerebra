@@ -6,10 +6,10 @@
 
 import pytest
 from unittest.mock import Mock
-from astrbot_plugin_iris_brain.iris_memory.platform.base import ReplyInfo
-from astrbot_plugin_iris_brain.iris_memory.platform.cron import CronAdapter
-from astrbot_plugin_iris_brain.iris_memory.platform.factory import get_adapter
-from astrbot_plugin_iris_brain.iris_memory.platform.generic import GenericAdapter
+from astrbot_plugin_cerebra.cerebra.platform.base import ReplyInfo
+from astrbot_plugin_cerebra.cerebra.platform.cron import CronAdapter
+from astrbot_plugin_cerebra.cerebra.platform.factory import get_adapter
+from astrbot_plugin_cerebra.cerebra.platform.generic import GenericAdapter
 
 
 class TestCronAdapterGroupSession:

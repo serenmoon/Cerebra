@@ -2,13 +2,13 @@
 
 import pytest
 
-from astrbot_plugin_iris_brain.iris_memory.legacy_migration.detector import LegacyDetection
-from astrbot_plugin_iris_brain.iris_memory.legacy_migration.profile_migrator import (
+from astrbot_plugin_cerebra.cerebra.legacy_migration.detector import LegacyDetection
+from astrbot_plugin_cerebra.cerebra.legacy_migration.profile_migrator import (
     DEFAULT_FAVORABILITY,
     map_legacy_persona,
     migrate_profiles,
 )
-from astrbot_plugin_iris_brain.iris_memory.profile.models import UserProfile
+from astrbot_plugin_cerebra.cerebra.profile.models import UserProfile
 
 
 def _detection(personas):

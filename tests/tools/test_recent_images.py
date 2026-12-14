@@ -5,13 +5,13 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from astrbot_plugin_iris_brain.iris_memory.tools.recent_images import (
+from astrbot_plugin_cerebra.cerebra.tools.recent_images import (
     GetRecentImagesTool,
 )
 
-_MANAGER_PATCH = "astrbot_plugin_iris_brain.iris_memory.tools.recent_images.get_component_manager"
-_PERSONA_PATCH = "astrbot_plugin_iris_brain.iris_memory.core.persona.resolve_persona"
-_ADAPTER_PATCH = "astrbot_plugin_iris_brain.iris_memory.platform.get_adapter"
+_MANAGER_PATCH = "astrbot_plugin_cerebra.cerebra.tools.recent_images.get_component_manager"
+_PERSONA_PATCH = "astrbot_plugin_cerebra.cerebra.core.persona.resolve_persona"
+_ADAPTER_PATCH = "astrbot_plugin_cerebra.cerebra.platform.get_adapter"
 
 
 def _entry(

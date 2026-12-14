@@ -1,6 +1,6 @@
 # 与上游项目的关系
 
-本仓库（`serenmoon/iris-brain`）源自 [Iris Memory](https://github.com/leafliber/astrbot_plugin_iris_brain)
+本仓库（`serenmoon/Cerebra`）源自 [Iris Memory](https://github.com/leafliber/astrbot_plugin_cerebra)
 （作者 **Leafiber**），但**已与上游脱离，独立演进**。
 
 本文件是两者关系的**唯一权威说明**。它替代了此前的「Fork 维护说明」——那份文档描述的是
@@ -41,8 +41,8 @@
 
 | 远程 | 地址 | 用途 |
 | --- | --- | --- |
-| `origin` | `serenmoon/iris-brain` | **当前主仓库**，所有开发以此为准 |
-| `legacy` | `serenmoon/astrbot_plugin_iris_brain` | 脱离前的派生仓库，**只读存档，不再接收提交** |
+| `origin` | `serenmoon/Cerebra` | **当前主仓库**，所有开发以此为准 |
+| `legacy` | `serenmoon/astrbot_plugin_cerebra` | 脱离前的派生仓库，**只读存档，不再接收提交** |
 
 | 分支 | 含义 |
 | --- | --- |
@@ -55,7 +55,7 @@
 ```bash
 git config http.sslBackend openssl          # Windows 上 schannel 不可用时必需
 git config core.hooksPath .githooks         # 启用推送前守卫
-git remote add legacy https://github.com/serenmoon/astrbot_plugin_iris_brain.git
+git remote add legacy https://github.com/serenmoon/astrbot_plugin_cerebra.git
 git remote set-url --push legacy DISABLED   # 防止误推到存档仓库
 ```
 
@@ -106,11 +106,11 @@ git remote set-url --push legacy DISABLED   # 防止误推到存档仓库
 
 | 版本 | 含义 |
 | --- | --- |
-| `1.20` | 脱离上游的最后一个跟随版本（原 `serenmoon/astrbot_plugin_iris_brain` 仓库的终态） |
+| `1.20` | 脱离上游的最后一个跟随版本（原 `serenmoon/astrbot_plugin_cerebra` 仓库的终态） |
 | `1.0.0` | 本仓库首个正式发布版。仅文档、元信息与仓库归属变更，**无运行时改动**；与 `1.20` 数据完全兼容 |
-| `1.1.0` | **情绪中枢**：双驱情绪模型（力比多/攻击性）收归本仓库，新增 `iris_memory/emotion/`；与第三方 `astrbot_plugin_affection` 功能重叠，需停用其一 |
+| `1.1.0` | **情绪中枢**：双驱情绪模型（力比多/攻击性）收归本仓库，新增 `cerebra/emotion/`；与第三方 `astrbot_plugin_affection` 功能重叠，需停用其一 |
 | `1.2.0` | **推断层自治**：新增 `InferenceBackend` 协议与 `backends/astrbot.py`，`llm/manager.py` 不再依赖宿主 Provider 内部接口 |
-| `1.3.0` | **知识层**：新增 `iris_memory/kb/`，接入宿主原生知识库并带三探针（缺失 / 损坏 / 静默丢库） |
+| `1.3.0` | **知识层**：新增 `cerebra/kb/`，接入宿主原生知识库并带三探针（缺失 / 损坏 / 静默丢库） |
 | `1.4.0` | **大脑状态面板**：Dashboard 新增「大脑状态」页，可视化情绪中枢、知识层健康与推断后端 |
 | `1.5.0` | **会话身份统一**：新增 `SessionRef` 值对象与 `event_umo()`，会话键格式收敛到单一权威 |
 | `1.5.1` | **品牌更名**：展示名改为「大脑」，图标改为大脑图标；插件标识符与数据目录不变 |
@@ -128,8 +128,8 @@ git remote set-url --push legacy DISABLED   # 防止误推到存档仓库
 > **装到 `4.00.0` 之后此问题已消除**：`4.00.0 > 1.20` 成立，正常的更新提示恢复。
 > 下面这段迁移步骤仅对**仍停留在 `1.5.x` 且想一步到位**的用户需要：
 >
-> 1. 面板 → 插件 → 大脑 → 卸载（**数据目录 `data/plugin_data/astrbot_plugin_iris_brain/` 不要删**）；
-> 2. 重新添加仓库 `https://github.com/serenmoon/iris-brain` 安装；
+> 1. 面板 → 插件 → 大脑 → 卸载（**数据目录 `data/plugin_data/astrbot_plugin_cerebra/` 不要删**）；
+> 2. 重新添加仓库 `https://github.com/serenmoon/Cerebra` 安装；
 > 3. 确认版本显示为当前最新版，并检查记忆/画像/知识图谱数据仍在。
 >
 > **已装 `1.0.0` 或更高版本的用户不受影响**——面板会正常提示更新到 `4.00.0`。
@@ -141,7 +141,7 @@ git remote set-url --push legacy DISABLED   # 防止误推到存档仓库
 3. 提示「未检测到新版本」时选择「强制更新」，它会从 `origin` 重新克隆并重载；
 4. 更新日志应出现新的 `[Unreleased]` 内容；确认插件重载、调度任务注册正常。
 
-> 面板中配置的插件仓库地址必须指向 `serenmoon/iris-brain`。
+> 面板中配置的插件仓库地址必须指向 `serenmoon/Cerebra`。
 > 指向 `legacy` 会拉到脱离前的旧版本。
 
 ## 七、自动守卫

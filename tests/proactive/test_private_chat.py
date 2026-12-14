@@ -6,19 +6,19 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from astrbot_plugin_iris_brain.iris_memory.proactive.decision import DecisionCore
-from astrbot_plugin_iris_brain.iris_memory.proactive.parser import parse_decision
-from astrbot_plugin_iris_brain.iris_memory.proactive.perception import (
+from astrbot_plugin_cerebra.cerebra.proactive.decision import DecisionCore
+from astrbot_plugin_cerebra.cerebra.proactive.parser import parse_decision
+from astrbot_plugin_cerebra.cerebra.proactive.perception import (
     ContextPackager,
     Gatekeeper,
     SlidingWindow,
     WindowMessage,
 )
-from astrbot_plugin_iris_brain.iris_memory.proactive.proactive import ProactiveEngine
-from astrbot_plugin_iris_brain.iris_memory.proactive.signals import SignalGate
-from astrbot_plugin_iris_brain.iris_memory.proactive.state import StateManager
-from astrbot_plugin_iris_brain.iris_memory.proactive.tickets import DecisionTicketRegistry
-from astrbot_plugin_iris_brain.main import IrisMemoryPlugin
+from astrbot_plugin_cerebra.cerebra.proactive.proactive import ProactiveEngine
+from astrbot_plugin_cerebra.cerebra.proactive.signals import SignalGate
+from astrbot_plugin_cerebra.cerebra.proactive.state import StateManager
+from astrbot_plugin_cerebra.cerebra.proactive.tickets import DecisionTicketRegistry
+from astrbot_plugin_cerebra.main import IrisMemoryPlugin
 
 PRIVATE_UID = "943379519"
 SESSION_KEY = f"private:{PRIVATE_UID}"

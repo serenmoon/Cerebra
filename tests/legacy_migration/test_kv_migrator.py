@@ -2,8 +2,8 @@
 
 import pytest
 
-from astrbot_plugin_iris_brain.iris_memory.legacy_migration.detector import LegacyDetection
-from astrbot_plugin_iris_brain.iris_memory.legacy_migration.kv_migrator import (
+from astrbot_plugin_cerebra.cerebra.legacy_migration.detector import LegacyDetection
+from astrbot_plugin_cerebra.cerebra.legacy_migration.kv_migrator import (
     NEW_WHITELIST_KEY,
     migrate_kv,
 )

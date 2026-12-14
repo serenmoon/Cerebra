@@ -26,7 +26,7 @@ from unittest.mock import Mock, AsyncMock
 import numpy as np
 import pytest
 
-from astrbot_plugin_iris_brain.iris_memory.l2_memory.adapter import (
+from astrbot_plugin_cerebra.cerebra.l2_memory.adapter import (
     L2MemoryAdapter,
     _metadata_owned_by,
 )

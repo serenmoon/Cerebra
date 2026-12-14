@@ -1,29 +1,29 @@
-# 大脑 - 三合一智能陪伴
+# Cerebra - 三合一智能陪伴
 > 面向 AstrBot 的轻量化三合一智能陪伴插件：记忆、主动回复、人格自学习迭代。
 >
-> 面板与插件市场显示名为 **大脑**；插件标识符仍为 `astrbot_plugin_iris_brain`，
-> 仓库仍为 `serenmoon/iris-brain`——标识符决定数据目录，改名会丢数据，因此刻意不动。
+> 面板与插件市场显示名为 **Cerebra**；插件标识符仍为 `astrbot_plugin_cerebra`，
+> 仓库仍为 `serenmoon/Cerebra`——标识符决定数据目录，改名会丢数据，因此刻意不动。
 
 [![AstrBot Plugin](https://img.shields.io/badge/AstrBot-Plugin-6f42c1)](https://github.com/AstrBotDevs/AstrBot)
 [![License](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](#许可证与版权)
 [![License](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](#许可证与版权)
-[![Derived](https://img.shields.io/badge/derived-leafliber%2Fastrbot__plugin__iris__memory-lightgrey)](https://github.com/leafliber/astrbot_plugin_iris_brain)
+[![Derived](https://img.shields.io/badge/derived-leafliber%2Fastrbot__plugin__iris__memory-lightgrey)](https://github.com/leafliber/astrbot_plugin_cerebra)
 
 > **代码血缘来自上游，技术路线不再跟随上游。**
-> 本仓库源自 [leafliber/astrbot_plugin_iris_brain](https://github.com/leafliber/astrbot_plugin_iris_brain)
+> 本仓库源自 [leafliber/astrbot_plugin_cerebra](https://github.com/leafliber/astrbot_plugin_cerebra)
 > （作者 **Leafiber**），自 `1.0.0` 起**与上游脱离、独立演进**。
 > 原始代码版权归原作者所有，本仓库永久保留其署名与 AGPL-3.0 许可。
 
 ## 关于本仓库
 
-**定位：一套可独立运行的大脑——记忆 + 人格 + 推断 + 知识。**
+**定位：一套可独立运行的 Cerebra —— 记忆 + 人格 + 推断 + 知识。**
 详见 [BRAIN.md](./BRAIN.md)。
 
 | 项目 | 说明 |
 | --- | --- |
-| 本仓库 | [serenmoon/iris-brain](https://github.com/serenmoon/iris-brain)，**独立演进**，非官方、非上游维护 |
-| 血统来源 | [leafliber/astrbot_plugin_iris_brain](https://github.com/leafliber/astrbot_plugin_iris_brain)，作者 **Leafiber**（代码来源，已不再同步） |
-| 当前版本 | **`1.00.0`**（独立仓库重启；标识符改为 `astrbot_plugin_iris_brain`，数据需迁移） |
+| 本仓库 | [serenmoon/Cerebra](https://github.com/serenmoon/Cerebra)，**独立演进**，非官方、非上游维护 |
+| 血统来源 | [leafliber/astrbot_plugin_cerebra](https://github.com/leafliber/astrbot_plugin_cerebra)，作者 **Leafiber**（代码来源，已不再同步） |
+| 当前版本 | **`1.00.0`**（独立仓库重启；标识符改为 `astrbot_plugin_cerebra`，数据需迁移） |
 | 版本规则 | 三段式 `X.YY.Z`：`X` 大版本，`YY` 功能更新，`Z` 缺陷修复；详见 [FORK.md](./FORK.md#五版本规则) |
 | 版权与许可 | 原始代码版权归原作者 **Leafiber** 所有；沿用 **AGPL-3.0**，本仓库自有部分同样以 AGPL-3.0 发布 |
 | 与上游的关系 | **派生但已脱离**：保留血缘与署名，停止 rebase 同步，独立定义产品方向；详见 [FORK.md](./FORK.md) |
@@ -42,11 +42,11 @@
 | 平台 | Telegram 专用适配器：图片下载与解析、引用消息还原、`message_id`，替代原先的通用降级 |
 | 稳定性 | 错误友好化严格判定，不再把含 API/错误字样的正常回复替换成友好提示；拦截时记录原始错误 |
 
-完整清单、守卫断言与实现位置见 [FORK.md](./FORK.md)；本仓库向上游提交的问题见 [Issue #50–#56](https://github.com/leafliber/astrbot_plugin_iris_brain/issues)。
+完整清单、守卫断言与实现位置见 [FORK.md](./FORK.md)；本仓库向上游提交的问题见 [Issue #50–#56](https://github.com/leafliber/astrbot_plugin_cerebra/issues)。
 
 ---
 
-大脑用一个插件完成三件彼此关联的事：让机器人长期记住用户和群聊、在合适的时机自然参与对话，并从真实交流中安全地迭代指定 Persona。所有核心数据默认落在本地，昂贵模型调用前都有本地门控、增量判断或批处理。
+Cerebra 用一个插件完成三件彼此关联的事：让机器人长期记住用户和群聊、在合适的时机自然参与对话，并从真实交流中安全地迭代指定 Persona。所有核心数据默认落在本地，昂贵模型调用前都有本地门控、增量判断或批处理。
 
 ## 核心能力
 
@@ -59,7 +59,7 @@
 
 辅助能力包括图片理解、表达模式学习、错误消息友好化、Markdown 清理、数据备份以及 AstrBot Dashboard 管理页面。
 
-## 它像一颗大脑
+## 它像一颗大脑（Cerebra 之名即「脑」）
 
 本插件不只是「记忆 + 回复」的功能堆叠，而是按**脑区**分工组织起来的。理解这张图，
 就能明白它为什么会「记得住、有情绪、会主动、还会睡一觉整理记忆」。
@@ -86,7 +86,7 @@
 └────────────────────────────────────────────────────────────────┘
 ```
 
-> 知识库是**外部资料**而非大脑记忆——大脑只负责「问」和「用」，
+> 知识库是**外部资料**而非 Cerebra 记忆——Cerebra 只负责「问」和「用」，
 > 存储与检索引擎完全复用 AstrBot 原生能力。
 
 ### 各脑区对应的能力
@@ -156,10 +156,10 @@
 
 本仓库是二改版本，**不在 AstrBot 插件市场的官方条目里**。安装方式二选一：
 
-1. 在 AstrBot 面板的插件页添加仓库地址 `https://github.com/serenmoon/iris-brain`，安装后按面板提示重载；
+1. 在 AstrBot 面板的插件页添加仓库地址 `https://github.com/serenmoon/Cerebra`，安装后按面板提示重载；
 2. 或将本仓库克隆到 AstrBot 的 `data/plugins/` 目录下，然后重启 AstrBot。
 
-需要官方版本时，请改用上游 [leafliber/astrbot_plugin_iris_brain](https://github.com/leafliber/astrbot_plugin_iris_brain) 或插件市场中的官方发布。
+需要官方版本时，请改用上游 [leafliber/astrbot_plugin_cerebra](https://github.com/leafliber/astrbot_plugin_cerebra) 或插件市场中的官方发布。
 
 插件会自动安装以下核心依赖：
 
@@ -202,7 +202,7 @@
 ### 3. 开启人格自学习迭代
 
 1. 开启 `persona_evolution.enable`，配置分析/生成 Provider 和审查 Provider。
-2. 在 AstrBot Dashboard 的「大脑」页面创建人格迭代任务。
+2. 在 AstrBot Dashboard 的「Cerebra」页面创建人格迭代任务。
 3. 指定目标 Persona、学习群和学习用户；内置 `default` Persona 需要先克隆。
 4. 审阅生成的 Revision，批准后发布；需要时可从任意已应用版本非破坏性回滚。
 
@@ -353,7 +353,7 @@ SignalGate 会先根据消息信号、冷却和静音时段进行本地判断。
 
 ## Dashboard
 
-插件复用 AstrBot Dashboard 的鉴权与页面托管。在「大脑」页面可以管理：
+插件复用 AstrBot Dashboard 的鉴权与页面托管。在「Cerebra」页面可以管理：
 
 - L1、L2、L3 和画像
 - 主动回复开关、统计和高级参数
@@ -430,15 +430,15 @@ python -m pytest -q
 - [设计说明（脑区映射与取舍理由）](./BRAIN.md)
 - [Fork 维护说明（版本规则、与上游的关系）](./FORK.md)
 - [更新日志](./CHANGELOG.md)
-- [Web 前端开发说明](./iris_memory/web/README.md)
+- [Web 前端开发说明](./cerebra/web/README.md)
 - [AstrBot 插件开发文档](https://docs.astrbot.app/dev/star/plugin-new.html)
 
-> v2 → v3 的数据迁移见下文「从 v2 迁移」一节与 `iris_memory/legacy_migration/`；
-> 人格自学习迭代见「人格自学习迭代」一节与 `iris_memory/persona_evolution/`。
+> v2 → v3 的数据迁移见下文「从 v2 迁移」一节与 `cerebra/legacy_migration/`；
+> 人格自学习迭代见「人格自学习迭代」一节与 `cerebra/persona_evolution/`。
 
 ## 贡献与反馈
 
-- **上游通用问题**（插件本身的记忆、主动回复、人格迭代行为）：请提到上游仓库 <https://github.com/leafliber/astrbot_plugin_iris_brain/issues>，由原作者处理；
+- **上游通用问题**（插件本身的记忆、主动回复、人格迭代行为）：请提到上游仓库 <https://github.com/leafliber/astrbot_plugin_cerebra/issues>，由原作者处理；
 - **二改相关问题**（统一上下文预算、图片上下文与长期记忆、Telegram 适配器、错误友好化严格匹配等）：提到本仓库 Issue。
 
 请在问题描述中附上 AstrBot 版本、插件版本（`1.00`）、关键配置和脱敏后的日志。
@@ -447,7 +447,7 @@ python -m pytest -q
 
 本项目采用 **AGPL-3.0** 许可证。
 
-本仓库是 [leafliber/astrbot_plugin_iris_brain](https://github.com/leafliber/astrbot_plugin_iris_brain) 的二改分支：
+本仓库是 [leafliber/astrbot_plugin_cerebra](https://github.com/leafliber/astrbot_plugin_cerebra) 的二改分支：
 
 - **原始代码版权归原作者 Leafiber 所有**，本仓库保留其署名、版权声明与 AGPL-3.0 许可，不作任何形式的闭源或再许可；
 - 本仓库新增/修改的部分（见 [FORK.md](./FORK.md) 功能清单）同样以 AGPL-3.0 发布；

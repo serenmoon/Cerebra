@@ -1,5 +1,5 @@
 """
-大脑 - AstrBot 轻量化三合一插件
+Cerebra - AstrBot 轻量化三合一插件
 
 v3.0 架构：
 - 记忆侧（源自 Iris Chat Memory 轻量方案）：
@@ -28,7 +28,7 @@ import re
 import time
 from typing import Any, Optional
 
-from .iris_memory.config import init_config, Config
+from .cerebra.config import init_config, Config
 
 from astrbot.api import AstrBotConfig
 from astrbot.api.event import filter, AstrMessageEvent
@@ -37,7 +37,7 @@ from astrbot.api.star import Context, Star, StarTools
 from astrbot.core.agent.message import TextPart
 from astrbot.core.provider.entities import LLMResponse, ProviderRequest
 
-from .iris_memory.core import (
+from .cerebra.core import (
     ComponentManager,
     get_logger,
     create_components,
@@ -52,12 +52,12 @@ from .iris_memory.core import (
     set_component_manager,
     get_run_log_manager,
 )
-from .iris_memory.tools import register_llm_tools
-from .iris_memory.utils.token_counter import warm_up_encoders_async
-from .iris_memory.web import register_all_routes
-from .iris_memory.llm import LLMManager
-from .iris_memory.llm_modules import FRAMEWORK_REPLY, proactive_reply_module
-from .iris_memory.commands import (
+from .cerebra.tools import register_llm_tools
+from .cerebra.utils.token_counter import warm_up_encoders_async
+from .cerebra.web import register_all_routes
+from .cerebra.llm import LLMManager
+from .cerebra.llm_modules import FRAMEWORK_REPLY, proactive_reply_module
+from .cerebra.commands import (
     get_registry,
     execute_command,
     L1CommandHandler,
@@ -68,40 +68,40 @@ from .iris_memory.commands import (
     LearningCommandHandler,
     EvolutionCommandHandler,
 )
-from .iris_memory.proactive.admin import AdminCommands
-from .iris_memory.proactive.api import (
+from .cerebra.proactive.admin import AdminCommands
+from .cerebra.proactive.api import (
     register_web_apis as register_reply_web_apis,
     sync_stats_group_state,
 )
-from .iris_memory.proactive.config import ConfigManager as ReplyConfigManager
-from .iris_memory.proactive.decision import (
+from .cerebra.proactive.config import ConfigManager as ReplyConfigManager
+from .cerebra.proactive.decision import (
     INPUT_SAFETY_COOLDOWN_MINUTES,
     DecisionCore,
     DecisionRequest,
     SafetyCleanupResult,
 )
-from .iris_memory.proactive.perception import (
+from .cerebra.proactive.perception import (
     ContextPackager,
     Gatekeeper,
     SlidingWindow,
     WindowMessage,
 )
-from .iris_memory.proactive.prompts import SPEAK_HINTS
-from .iris_memory.proactive.proactive import ProactiveEngine
-from .iris_memory.proactive.signals import SignalGate
-from .iris_memory.proactive.state import StateManager
-from .iris_memory.proactive.stats import StatsCollector
-from .iris_memory.proactive.tickets import DecisionTicketRegistry
-from .iris_memory.proactive.time_hint import resolve_datetime_reminder
-from .iris_memory.proactive.tools import ToolContext
-from .iris_memory.session import event_umo
-from .iris_memory.extras import ErrorFriendlyProcessor, MarkdownStripper
+from .cerebra.proactive.prompts import SPEAK_HINTS
+from .cerebra.proactive.proactive import ProactiveEngine
+from .cerebra.proactive.signals import SignalGate
+from .cerebra.proactive.state import StateManager
+from .cerebra.proactive.stats import StatsCollector
+from .cerebra.proactive.tickets import DecisionTicketRegistry
+from .cerebra.proactive.time_hint import resolve_datetime_reminder
+from .cerebra.proactive.tools import ToolContext
+from .cerebra.session import event_umo
+from .cerebra.extras import ErrorFriendlyProcessor, MarkdownStripper
 
 logger = get_logger("main")
 
-PLUGIN_NAME = "astrbot_plugin_iris_brain"
+PLUGIN_NAME = "astrbot_plugin_cerebra"
 
-# 旧版（v2.x）数据自动迁移开关；v4 删除本常量与 iris_memory/legacy_migration/ 即彻底移除
+# 旧版（v2.x）数据自动迁移开关；v4 删除本常量与 cerebra/legacy_migration/ 即彻底移除
 LEGACY_MIGRATION_ENABLED = True
 
 _IRIS_ACTIVE_TIMEOUT = 120
@@ -174,7 +174,7 @@ class IrisMemoryPlugin(Star):
 
             set_component_manager(self.component_manager)
 
-            from .iris_memory.image.recorder_bridge import init_recorder_bridge
+            from .cerebra.image.recorder_bridge import init_recorder_bridge
 
             init_recorder_bridge(context)
 
@@ -243,10 +243,10 @@ class IrisMemoryPlugin(Star):
 
             self._warn_empty_mention_conflict()
 
-            logger.info("大脑插件已加载（等待异步初始化）")
+            logger.info("Cerebra 插件已加载（等待异步初始化）")
         except Exception:
             logger.error(
-                "大脑插件初始化失败，真实错误如下（框架可能将其掩盖为 "
+                "Cerebra 插件初始化失败，真实错误如下（框架可能将其掩盖为 "
                 "'missing 1 required positional argument: config'，请以下方堆栈为准）：",
                 exc_info=True,
             )
@@ -286,7 +286,7 @@ class IrisMemoryPlugin(Star):
             if cfg.get("platform_settings", {}).get("empty_mention_waiting", True):
                 return False
 
-            from .iris_memory.platform import get_adapter
+            from .cerebra.platform import get_adapter
 
             adapter = get_adapter(event)
             buffer = self.component_manager.get_available_component("l1_buffer")
@@ -388,7 +388,7 @@ class IrisMemoryPlugin(Star):
         # 2. 旧版（v2.x）数据自动迁移（独立模块，失败不阻断启动）
         if LEGACY_MIGRATION_ENABLED:
             try:
-                from .iris_memory.legacy_migration import migrate_if_needed
+                from .cerebra.legacy_migration import migrate_if_needed
 
                 await migrate_if_needed(
                     self.context, self, StarTools.get_data_dir(), self.component_manager
@@ -446,7 +446,7 @@ class IrisMemoryPlugin(Star):
             except Exception:
                 pass
 
-        logger.info("大脑插件异步初始化完成")
+        logger.info("Cerebra 插件异步初始化完成")
 
     async def terminate(self):
         """插件卸载清理"""
@@ -477,7 +477,7 @@ class IrisMemoryPlugin(Star):
         self._passive_watch_hash.clear()
         # 记忆侧
         await shutdown_components(self.component_manager)
-        logger.info("大脑插件已卸载")
+        logger.info("Cerebra 插件已卸载")
 
     # ========================================================================
     # 主动回复侧：状态保存与互斥
@@ -569,7 +569,7 @@ class IrisMemoryPlugin(Star):
         对配置过 ``identity.user_id_aliases`` 的用户两者会得到不同的私聊键。
         """
         try:
-            from .iris_memory.platform import get_adapter
+            from .cerebra.platform import get_adapter
 
             ref = get_adapter(event).get_session_ref(event)
         except Exception:
@@ -626,7 +626,7 @@ class IrisMemoryPlugin(Star):
             logger.warning(f"initiate 消息回填 L1 失败：{e}")
 
     # ========================================================================
-    # 主动回复侧：LLM 工具（已迁移至 iris_memory/tools/proactive.py，
+    # 主动回复侧：LLM 工具（已迁移至 cerebra/tools/proactive.py，
     # 由 _register_llm_tools() 统一注册）
     # ========================================================================
 
@@ -890,8 +890,8 @@ class IrisMemoryPlugin(Star):
             if not emotion:
                 return
 
-            from .iris_memory.core.persona import resolve_persona
-            from .iris_memory.platform import get_adapter
+            from .cerebra.core.persona import resolve_persona
+            from .cerebra.platform import get_adapter
 
             adapter = get_adapter(event)
             user_id = adapter.get_user_id(event)

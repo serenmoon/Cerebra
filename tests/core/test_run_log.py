@@ -2,7 +2,7 @@
 
 import pytest
 
-from astrbot_plugin_iris_brain.iris_memory.core.run_log import (
+from astrbot_plugin_cerebra.cerebra.core.run_log import (
     RunLogManager,
     get_run_log_manager,
     reset_run_log_manager,

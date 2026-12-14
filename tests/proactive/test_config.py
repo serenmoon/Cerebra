@@ -5,7 +5,7 @@
 
 import pytest
 
-from astrbot_plugin_iris_brain.iris_memory.proactive.config import ConfigManager
+from astrbot_plugin_cerebra.cerebra.proactive.config import ConfigManager
 
 
 class TestDefaults:

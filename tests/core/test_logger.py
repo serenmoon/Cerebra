@@ -3,7 +3,7 @@
 import logging
 from unittest.mock import patch
 
-from astrbot_plugin_iris_brain.iris_memory.core.logger import (
+from astrbot_plugin_cerebra.cerebra.core.logger import (
     IrisMemoryLoggerAdapter,
     _get_base_logger,
     get_logger,
@@ -19,7 +19,7 @@ class TestLogger:
     def test_logger_name_format(self):
         logger = get_logger("test_module")
 
-        assert logger.extra["prefix"] == "[iris-memory:test_module]"
+        assert logger.extra["prefix"] == "[cerebra:test_module]"
 
     def test_different_modules(self):
         logger1 = get_logger("module1")
@@ -38,7 +38,7 @@ class TestLogger:
     def test_logger_follows_plugin_log_level(self):
         """面板把插件日志级别调高后，INFO 不再输出"""
         logger = get_logger("level_follow_test")
-        plugin_logger = logging.getLogger("astrbot.plugin.astrbot_plugin_iris_brain")
+        plugin_logger = logging.getLogger("astrbot.plugin.astrbot_plugin_cerebra")
         original = plugin_logger.level
         try:
             plugin_logger.setLevel(logging.ERROR)

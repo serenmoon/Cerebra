@@ -4,12 +4,12 @@ import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 from datetime import datetime, timedelta
 
-from astrbot_plugin_iris_brain.iris_memory.profile.user_profile import UserProfileManager
-from astrbot_plugin_iris_brain.iris_memory.profile.models import (
+from astrbot_plugin_cerebra.cerebra.profile.user_profile import UserProfileManager
+from astrbot_plugin_cerebra.cerebra.profile.models import (
     UserProfile,
     UpdateTier,
 )
-from astrbot_plugin_iris_brain.iris_memory.profile.storage import ProfileStorage
+from astrbot_plugin_cerebra.cerebra.profile.storage import ProfileStorage
 
 
 class TestUserProfileManager:
@@ -127,7 +127,7 @@ class TestUserProfileManager:
         existing_profile = UserProfile(user_id="user_456", favorability=50.0)
         mock_storage.get_user_profile.return_value = existing_profile
 
-        with patch("astrbot_plugin_iris_brain.iris_memory.profile.user_profile.get_config") as mock_config:
+        with patch("astrbot_plugin_cerebra.cerebra.profile.user_profile.get_config") as mock_config:
             mock_config_obj = MagicMock()
             mock_config_obj.get.side_effect = lambda k, d=None: {
                 "profile.favorability_enable": True,
@@ -152,7 +152,7 @@ class TestUserProfileManager:
         existing_profile = UserProfile(user_id="user_456", favorability=50.0)
         mock_storage.get_user_profile.return_value = existing_profile
 
-        with patch("astrbot_plugin_iris_brain.iris_memory.profile.user_profile.get_config") as mock_config:
+        with patch("astrbot_plugin_cerebra.cerebra.profile.user_profile.get_config") as mock_config:
             mock_config_obj = MagicMock()
             mock_config_obj.get.side_effect = lambda k, d=None: {
                 "profile.favorability_enable": True,
@@ -177,7 +177,7 @@ class TestUserProfileManager:
         existing_profile = UserProfile(user_id="user_456", favorability=50.0)
         mock_storage.get_user_profile.return_value = existing_profile
 
-        with patch("astrbot_plugin_iris_brain.iris_memory.profile.user_profile.get_config") as mock_config:
+        with patch("astrbot_plugin_cerebra.cerebra.profile.user_profile.get_config") as mock_config:
             mock_config_obj = MagicMock()
             mock_config_obj.get.side_effect = lambda k, d=None: {
                 "profile.favorability_enable": True,
@@ -203,7 +203,7 @@ class TestUserProfileManager:
         existing_profile = UserProfile(user_id="user_456", favorability=95.0)
         mock_storage.get_user_profile.return_value = existing_profile
 
-        with patch("astrbot_plugin_iris_brain.iris_memory.profile.user_profile.get_config") as mock_config:
+        with patch("astrbot_plugin_cerebra.cerebra.profile.user_profile.get_config") as mock_config:
             mock_config_obj = MagicMock()
             mock_config_obj.get.side_effect = lambda k, d=None: {
                 "profile.favorability_enable": True,
@@ -228,7 +228,7 @@ class TestUserProfileManager:
         existing_profile = UserProfile(user_id="user_456", favorability=50.0)
         mock_storage.get_user_profile.return_value = existing_profile
 
-        with patch("astrbot_plugin_iris_brain.iris_memory.profile.user_profile.get_config") as mock_config:
+        with patch("astrbot_plugin_cerebra.cerebra.profile.user_profile.get_config") as mock_config:
             mock_config_obj = MagicMock()
             mock_config_obj.get.side_effect = lambda k, d=None: {
                 "profile.favorability_enable": False,
@@ -254,7 +254,7 @@ class TestUserProfileManager:
         existing_profile = UserProfile(user_id="user_456", favorability=50.0)
         mock_storage.get_user_profile.return_value = existing_profile
 
-        with patch("astrbot_plugin_iris_brain.iris_memory.profile.user_profile.get_config") as mock_config:
+        with patch("astrbot_plugin_cerebra.cerebra.profile.user_profile.get_config") as mock_config:
             mock_config_obj = MagicMock()
             mock_config_obj.get.side_effect = lambda k, d=None: {
                 "profile.favorability_enable": True,
@@ -305,7 +305,7 @@ class TestUserProfileManager:
         tracker.last_mid_update_time = datetime.now() - timedelta(hours=25)
         profile.set_update_tracker(tracker)
 
-        with patch("astrbot_plugin_iris_brain.iris_memory.profile.user_profile.get_config") as mock_config:
+        with patch("astrbot_plugin_cerebra.cerebra.profile.user_profile.get_config") as mock_config:
             mock_config_obj = MagicMock()
             mock_config_obj.get.side_effect = lambda k, d=None: {
                 "profile_mid_update_interval_summaries": 5,
@@ -323,7 +323,7 @@ class TestUserProfileManager:
         tracker.last_mid_update_time = datetime.now() - timedelta(hours=1)
         profile.set_update_tracker(tracker)
 
-        with patch("astrbot_plugin_iris_brain.iris_memory.profile.user_profile.get_config") as mock_config:
+        with patch("astrbot_plugin_cerebra.cerebra.profile.user_profile.get_config") as mock_config:
             mock_config_obj = MagicMock()
             mock_config_obj.get.side_effect = lambda k, d=None: {
                 "profile_mid_update_interval_summaries": 5,

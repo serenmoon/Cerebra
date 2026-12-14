@@ -6,11 +6,11 @@ import pytest
 from astrbot.core.agent.tool import ToolSet
 from astrbot.core.star.context import Context
 
-from astrbot_plugin_iris_brain.iris_memory.proactive.config import ConfigManager
-from astrbot_plugin_iris_brain.iris_memory.proactive.state import StateManager
-from astrbot_plugin_iris_brain.iris_memory.proactive.tools import ToolContext
-from astrbot_plugin_iris_brain.iris_memory.tools import EXPECTED_TOOL_NAMES
-from astrbot_plugin_iris_brain.main import IrisMemoryPlugin
+from astrbot_plugin_cerebra.cerebra.proactive.config import ConfigManager
+from astrbot_plugin_cerebra.cerebra.proactive.state import StateManager
+from astrbot_plugin_cerebra.cerebra.proactive.tools import ToolContext
+from astrbot_plugin_cerebra.cerebra.tools import EXPECTED_TOOL_NAMES
+from astrbot_plugin_cerebra.main import IrisMemoryPlugin
 
 OWNER_MODULE = IrisMemoryPlugin.__module__
 
@@ -35,7 +35,7 @@ def test_all_tools_are_owned_by_plugin_module():
     assert {tool.name for tool in tools} == EXPECTED_TOOL_NAMES
     assert {tool.handler_module_path for tool in tools} == {OWNER_MODULE}
     assert not any(
-        tool.handler_module_path.startswith("iris_memory.tools.") for tool in tools
+        tool.handler_module_path.startswith("cerebra.tools.") for tool in tools
     )
 
 
@@ -62,7 +62,7 @@ def dashboard_service():
     service = ToolsService(core_lifecycle)
 
     star_map[OWNER_MODULE] = SimpleNamespace(
-        name="astrbot_plugin_iris_brain",
+        name="astrbot_plugin_cerebra",
         display_name=None,
     )
     yield service
@@ -77,4 +77,4 @@ def test_dashboard_serializes_plugin_origin(dashboard_service):
     for tool in context.provider_manager.llm_tools.func_list:
         payload = dashboard_service._serialize_tool(tool, config_entries=[])
         assert payload["origin"] == "plugin"
-        assert payload["origin_name"] == "astrbot_plugin_iris_brain"
+        assert payload["origin_name"] == "astrbot_plugin_cerebra"

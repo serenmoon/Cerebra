@@ -5,10 +5,10 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
-from astrbot_plugin_iris_brain.iris_memory.l2_memory.adapter import L2MemoryAdapter
+from astrbot_plugin_cerebra.cerebra.l2_memory.adapter import L2MemoryAdapter
 
 MODEL = "qwen3.7-text-embedding-flash"
-ADAPTER_CONFIG = "astrbot_plugin_iris_brain.iris_memory.l2_memory.adapter.get_config"
+ADAPTER_CONFIG = "astrbot_plugin_cerebra.cerebra.l2_memory.adapter.get_config"
 
 
 class FakeProvider:

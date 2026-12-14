@@ -5,8 +5,8 @@ import types
 
 import pytest
 
-from astrbot_plugin_iris_brain.iris_memory.legacy_migration.detector import LegacyDetection
-from astrbot_plugin_iris_brain.iris_memory.legacy_migration.l2_migrator import (
+from astrbot_plugin_cerebra.cerebra.legacy_migration.detector import LegacyDetection
+from astrbot_plugin_cerebra.cerebra.legacy_migration.l2_migrator import (
     BATCH_SIZE,
     map_legacy_metadata,
     migrate_l2,
@@ -71,7 +71,7 @@ class StubClient:
         self._default_name_exists = default_name_exists
 
     def get_collection(self, name):
-        if name == "iris_memory" and self._default_name_exists:
+        if name == "cerebra" and self._default_name_exists:
             return self._collection
         if name == "other_collection" and not self._default_name_exists:
             return self._collection
@@ -105,7 +105,7 @@ class TestMapLegacyMetadata:
         assert mapped["original_storage_layer"] == "episodic"
         assert mapped["original_scope"] == "shared"
         assert mapped["legacy_id"] == "old_id_1"
-        assert mapped["migrated_from"] == "iris_memory_v2"
+        assert mapped["migrated_from"] == "cerebra_v2"
         assert mapped["last_access_time"] == "2025-06-01T00:00:00"
         assert mapped["importance_score"] == 0.6
         assert mapped["rif_score"] == 0.4
@@ -288,7 +288,7 @@ class TestMigrateL2RealChroma:
 
         chroma_dir = tmp_path / "chroma"
         client = chromadb.PersistentClient(path=str(chroma_dir))
-        collection = client.create_collection("iris_memory")
+        collection = client.create_collection("cerebra")
         n = 3
         collection.add(
             ids=[f"real_id_{i}" for i in range(n)],

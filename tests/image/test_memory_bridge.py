@@ -4,13 +4,13 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from astrbot_plugin_iris_brain.iris_memory.image.memory_bridge import (
+from astrbot_plugin_cerebra.cerebra.image.memory_bridge import (
     store_image_memory,
 )
 
-_CONFIG_PATCH = "astrbot_plugin_iris_brain.iris_memory.config.get_config"
-_ADAPTER_PATCH = "astrbot_plugin_iris_brain.iris_memory.platform.get_adapter"
-_PERSONA_PATCH = "astrbot_plugin_iris_brain.iris_memory.core.persona.resolve_persona"
+_CONFIG_PATCH = "astrbot_plugin_cerebra.cerebra.config.get_config"
+_ADAPTER_PATCH = "astrbot_plugin_cerebra.cerebra.platform.get_adapter"
+_PERSONA_PATCH = "astrbot_plugin_cerebra.cerebra.core.persona.resolve_persona"
 
 
 def _config(**overrides):

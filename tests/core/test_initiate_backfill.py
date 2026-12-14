@@ -9,8 +9,8 @@ import pytest
 
 from datetime import datetime
 
-from astrbot_plugin_iris_brain.iris_memory.core.initiate_backfill import handle_initiate_backfill
-from astrbot_plugin_iris_brain.iris_memory.l1_buffer.models import ContextMessage
+from astrbot_plugin_cerebra.cerebra.core.initiate_backfill import handle_initiate_backfill
+from astrbot_plugin_cerebra.cerebra.l1_buffer.models import ContextMessage
 
 
 class FakeL1Buffer:

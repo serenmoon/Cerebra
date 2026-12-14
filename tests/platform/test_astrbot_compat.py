@@ -2,7 +2,7 @@
 
 直接针对运行环境中安装的 AstrBot 断言适配器依赖的字段与行为。
 AstrBot 升级导致形状变化时，这些测试会先于线上行为漂移而失败，
-此时需同步 iris_memory/platform/ 的数据源策略。
+此时需同步 cerebra/platform/ 的数据源策略。
 """
 
 import dataclasses
@@ -16,7 +16,7 @@ def test_message_member_only_has_user_id_and_nickname():
     """适配器假定 MessageMember 仅有 user_id/nickname
 
     群名片（card）与群角色（role）不在其中——若 AstrBot 未来扩充字段，
-    可考虑迁移 iris_memory/platform/qq.py 的 raw sender 读取逻辑。
+    可考虑迁移 cerebra/platform/qq.py 的 raw sender 读取逻辑。
     """
     from astrbot.core.platform.astrbot_message import MessageMember
 

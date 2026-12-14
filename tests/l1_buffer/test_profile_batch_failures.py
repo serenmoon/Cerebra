@@ -5,17 +5,17 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from astrbot_plugin_iris_brain.iris_memory.l1_buffer.buffer import L1Buffer
-from astrbot_plugin_iris_brain.iris_memory.l1_buffer.models import ContextMessage
-from astrbot_plugin_iris_brain.iris_memory.llm.manager import LLMManager
-from astrbot_plugin_iris_brain.iris_memory.profile.analyzer import (
+from astrbot_plugin_cerebra.cerebra.l1_buffer.buffer import L1Buffer
+from astrbot_plugin_cerebra.cerebra.l1_buffer.models import ContextMessage
+from astrbot_plugin_cerebra.cerebra.llm.manager import LLMManager
+from astrbot_plugin_cerebra.cerebra.profile.analyzer import (
     ProfileAnalysisError,
     ProfileAnalyzer,
 )
-from astrbot_plugin_iris_brain.iris_memory.profile.models import GroupProfile, UserProfile
-from astrbot_plugin_iris_brain.iris_memory.profile.storage import ProfileStorage
+from astrbot_plugin_cerebra.cerebra.profile.models import GroupProfile, UserProfile
+from astrbot_plugin_cerebra.cerebra.profile.storage import ProfileStorage
 
-PACKAGE = "astrbot_plugin_iris_brain.iris_memory"
+PACKAGE = "astrbot_plugin_cerebra.cerebra"
 
 
 def _buffer() -> L1Buffer:

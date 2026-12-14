@@ -12,8 +12,8 @@ ContradictionPhase 矛盾消解测试
 import pytest
 from unittest.mock import Mock, AsyncMock, patch
 
-from astrbot_plugin_iris_brain.iris_memory.dream.contradiction import ContradictionPhase
-from astrbot_plugin_iris_brain.iris_memory.l2_memory.models import MemoryEntry, MemorySearchResult
+from astrbot_plugin_cerebra.cerebra.dream.contradiction import ContradictionPhase
+from astrbot_plugin_cerebra.cerebra.l2_memory.models import MemoryEntry, MemorySearchResult
 
 
 def _mock_config():
@@ -41,7 +41,7 @@ class TestContradictionPhase:
         llm = None
 
         with patch(
-            "astrbot_plugin_iris_brain.iris_memory.dream.contradiction.get_config", return_value=_mock_config()
+            "astrbot_plugin_cerebra.cerebra.dream.contradiction.get_config", return_value=_mock_config()
         ):
             result = await phase.execute(l2, l3, llm)
 
@@ -57,7 +57,7 @@ class TestContradictionPhase:
         llm = Mock()
 
         with patch(
-            "astrbot_plugin_iris_brain.iris_memory.dream.contradiction.get_config", return_value=_mock_config()
+            "astrbot_plugin_cerebra.cerebra.dream.contradiction.get_config", return_value=_mock_config()
         ):
             result = await phase.execute(l2, l3, llm)
 
@@ -150,7 +150,7 @@ class TestContradictionPhase:
         phase._query_top_k = 5
 
         with patch(
-            "astrbot_plugin_iris_brain.iris_memory.dream.contradiction.get_config",
+            "astrbot_plugin_cerebra.cerebra.dream.contradiction.get_config",
             return_value=Mock(
                 get=Mock(
                     side_effect=lambda key, default=None: {

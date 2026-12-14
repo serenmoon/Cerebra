@@ -1,6 +1,6 @@
 # 测试目录结构
 
-本目录按照业务逻辑组织测试文件，与 `iris_memory` 源码结构一一对应。
+本目录按照业务逻辑组织测试文件，与 `cerebra` 源码结构一一对应。
 
 ## 目录结构
 
@@ -175,7 +175,7 @@ pytest tests/integration/test_lifecycle_flow.py -v
 ### 生成覆盖率报告
 
 ```bash
-pytest tests/ --cov=iris_memory --cov-report=html
+pytest tests/ --cov=cerebra --cov-report=html
 ```
 
 ## 测试覆盖
@@ -258,7 +258,7 @@ def mock_config(tmp_path: Path):
 ### 2. 使用 Patch
 
 ```python
-with patch('iris_memory.llm.manager.get_config') as mock_get_config:
+with patch('cerebra.llm.manager.get_config') as mock_get_config:
     mock_get_config.return_value = mock_config
     # ... 测试代码
 ```

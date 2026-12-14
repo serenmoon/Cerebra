@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_business_code_has_no_raw_llm_provider_calls():
     """防止后续模块重新直接调用 context.llm_generate/provider.text_chat。"""
     violations: list[str] = []
-    for path in [ROOT / "main.py", *(ROOT / "iris_memory").rglob("*.py")]:
-        if path == ROOT / "iris_memory/llm/manager.py":
+    for path in [ROOT / "main.py", *(ROOT / "cerebra").rglob("*.py")]:
+        if path == ROOT / "cerebra/llm/manager.py":
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         for node in ast.walk(tree):
@@ -30,7 +30,7 @@ def test_business_code_has_no_raw_llm_provider_calls():
 
 @pytest.mark.asyncio
 async def test_framework_reply_is_marked_on_request_and_settled_on_response():
-    from astrbot_plugin_iris_brain.main import IrisMemoryPlugin
+    from astrbot_plugin_cerebra.main import IrisMemoryPlugin
 
     plugin = object.__new__(IrisMemoryPlugin)
     plugin.component_manager = None
@@ -90,7 +90,7 @@ async def test_framework_reply_is_marked_on_request_and_settled_on_response():
 
 @pytest.mark.asyncio
 async def test_normal_framework_reply_also_acquires_governor_lease():
-    from astrbot_plugin_iris_brain.main import IrisMemoryPlugin
+    from astrbot_plugin_cerebra.main import IrisMemoryPlugin
 
     plugin = object.__new__(IrisMemoryPlugin)
     plugin.component_manager = None

@@ -10,10 +10,10 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 
-REQUEST_HOOK = "iris_memory/core/llm_request_hook.py"
-RESPONSE_HOOK = "iris_memory/core/llm_response_hook.py"
+REQUEST_HOOK = "cerebra/core/llm_request_hook.py"
+RESPONSE_HOOK = "cerebra/core/llm_response_hook.py"
 METADATA = "metadata.yaml"
-FORK_REPO = "github.com/serenmoon/iris-brain"
+FORK_REPO = "github.com/serenmoon/Cerebra"
 
 
 def _read(relative_path: str) -> str:
@@ -57,16 +57,16 @@ def test_current_turn_image_context_is_wired():
 
 
 def test_image_memory_is_wired():
-    bridge = _read("iris_memory/image/memory_bridge.py")
+    bridge = _read("cerebra/image/memory_bridge.py")
     assert "async def store_image_memory(" in bridge, "图片记忆写入函数被删除了"
     assert "store_image_memory(" in _read(REQUEST_HOOK), "related 模式没有写入图片记忆"
-    assert "store_image_memory(" in _read("iris_memory/core/message_hook.py"), (
+    assert "store_image_memory(" in _read("cerebra/core/message_hook.py"), (
         "all 模式没有写入图片记忆"
     )
 
 
 def test_image_memory_dedupe_and_retention():
-    source = _read("iris_memory/image/memory_bridge.py")
+    source = _read("cerebra/image/memory_bridge.py")
     assert "find_memory_id_by_metadata" in source, "图片记忆的精确去重查询被删除了"
     assert "session_id=session_id" in source, "图片记忆去重没有限定会话"
     assert "skip_dedup=True" in source, "图片记忆写入没有关闭语义去重"
@@ -74,52 +74,52 @@ def test_image_memory_dedupe_and_retention():
 
 
 def test_telegram_temp_files_are_cleaned():
-    source = _read("iris_memory/core/message_hook.py")
+    source = _read("cerebra/core/message_hook.py")
     assert "_remove_prepared_image_file" in source, "下载临时文件的清理逻辑被删除了"
 
 
 def test_image_memory_is_scoped_to_chat():
-    source = _read("iris_memory/image/memory_bridge.py")
+    source = _read("cerebra/image/memory_bridge.py")
     assert '"group_id": group_id' in source, "图片记忆没有记录群 ID"
-    tool = _read("iris_memory/tools/recent_images.py")
+    tool = _read("cerebra/tools/recent_images.py")
     assert "session_id" in tool, "最近图片工具没有按会话过滤"
     assert "_normalize_days(" in tool, "days 参数没有做范围收敛"
 
 
 def test_telegram_adapter_is_registered():
-    factory = _read("iris_memory/platform/factory.py")
+    factory = _read("cerebra/platform/factory.py")
     assert "TelegramAdapter" in factory, "Telegram 适配器没有注册"
     assert '"telegram"' in factory, "Telegram 平台键被删除了"
-    adapter = _read("iris_memory/platform/telegram.py")
+    adapter = _read("cerebra/platform/telegram.py")
     assert "async def prepare_images(" in adapter, "Telegram 图片下载入口被删除了"
 
 
 def test_platform_prepare_images_is_wired():
-    assert "async def prepare_images(" in _read("iris_memory/platform/base.py")
-    assert "prepare_images(" in _read("iris_memory/core/message_hook.py"), (
+    assert "async def prepare_images(" in _read("cerebra/platform/base.py")
+    assert "prepare_images(" in _read("cerebra/core/message_hook.py"), (
         "图片入队没有调用平台图片预处理"
     )
-    assert "image_info_has_source" in _read("iris_memory/core/llm_request_hook.py"), (
+    assert "image_info_has_source" in _read("cerebra/core/llm_request_hook.py"), (
         "图片解析没有接受本地文件来源"
     )
 
 
 def test_error_friendly_stays_strict():
-    source = _read("iris_memory/extras/error_friendly.py")
+    source = _read("cerebra/extras/error_friendly.py")
     assert "LLM_ERROR_MESSAGE_EXTRA_KEY" in source, "框架错误标记检测被删除了"
     assert "ERROR_PREFIXES" in source, "框架错误前缀匹配被删除了"
     assert "has_framework_indicator" not in source, "宽松的错误启发式又回来了"
 
 
 def test_recent_images_tool_registered():
-    registry = _read("iris_memory/tools/registry.py")
+    registry = _read("cerebra/tools/registry.py")
     assert "GetRecentImagesTool" in registry, "最近图片工具没有注册"
     assert "get_recent_images" in registry, "最近图片工具名被删除了"
-    assert "get_recent_images" in _read("iris_memory/tools/recent_images.py")
+    assert "get_recent_images" in _read("cerebra/tools/recent_images.py")
 
 
 def test_summary_strips_image_placeholders():
-    source = _read("iris_memory/l1_buffer/summarizer.py")
+    source = _read("cerebra/l1_buffer/summarizer.py")
     assert "_clean_image_placeholders" in source, "摘要前的图片占位符清理被删除了"
 
 
@@ -140,19 +140,19 @@ def test_metadata_points_to_this_fork():
 
 
 def test_private_chat_collection_is_wired():
-    collector = _read("iris_memory/persona_evolution/collector.py")
+    collector = _read("cerebra/persona_evolution/collector.py")
     assert "_private_session_key" in collector, "私聊语料会话键被删除了"
     assert "allow_private" in collector, "私聊采集开关被删除了"
-    component = _read("iris_memory/persona_evolution/component.py")
+    component = _read("cerebra/persona_evolution/component.py")
     assert "persona_evolution.collect_private" in component, "私聊采集配置没有接线"
 
 
 def test_private_job_switch_is_wired():
-    storage = _read("iris_memory/persona_evolution/storage.py")
+    storage = _read("cerebra/persona_evolution/storage.py")
     assert "include_private" in storage, "任务级私聊开关（数据库列/范围过滤）被删除了"
-    service = _read("iris_memory/persona_evolution/service.py")
+    service = _read("cerebra/persona_evolution/service.py")
     assert "include_private=job.include_private" in service, "抽样没有使用任务级私聊开关"
-    routes = _read("iris_memory/web/routes/persona_evolution.py")
+    routes = _read("cerebra/web/routes/persona_evolution.py")
     assert '"include_private"' in routes, "任务接口没有暴露 include_private"
 
 
@@ -187,7 +187,7 @@ def test_emotion_module_exists():
     """情绪模块的六个部件必须在位。"""
     from pathlib import Path
 
-    root = Path(__file__).resolve().parents[2] / "iris_memory" / "emotion"
+    root = Path(__file__).resolve().parents[2] / "cerebra" / "emotion"
     for name in (
         "__init__.py",
         "component.py",
@@ -202,7 +202,7 @@ def test_emotion_module_exists():
 
 def test_emotion_component_is_registered():
     """组件必须被 create_components 注册，否则永远不会实例化。"""
-    lifecycle = _read("iris_memory/core/lifecycle.py")
+    lifecycle = _read("cerebra/core/lifecycle.py")
     assert "EmotionComponent" in lifecycle, "情绪组件没有在 lifecycle 中被引用"
     assert 'config.get("emotion.enable")' in lifecycle, (
         "情绪组件注册没有按 emotion.enable 守卫"
@@ -211,7 +211,7 @@ def test_emotion_component_is_registered():
 
 def test_emotion_injection_is_wired():
     """情绪必须进入注入链路，且排在 L1 之前。"""
-    hook = _read("iris_memory/core/llm_request_hook.py")
+    hook = _read("cerebra/core/llm_request_hook.py")
     assert "async def _collect_emotion_context(" in hook, "情绪收集函数被删除了"
     preprocess = _function_body(hook, "async def preprocess_llm_request(")
     assert "_collect_emotion_context(" in preprocess, "情绪收集没有接入请求预处理"
@@ -226,7 +226,7 @@ def test_emotion_injection_is_wired():
 
 def test_emotion_decay_is_scheduled():
     """衰减任务必须注册，否则情绪涨上去就回不来。"""
-    lifecycle = _read("iris_memory/core/lifecycle.py")
+    lifecycle = _read("cerebra/core/lifecycle.py")
     assert 'task_name="emotion_decay"' in lifecycle, "情绪衰减周期任务没有注册"
     assert "tick_decay" in lifecycle, "衰减任务没有接到 EmotionComponent.tick_decay"
 
@@ -245,7 +245,7 @@ def test_emotion_uses_direct_generation():
     走 generate() 会触发 on_llm_request 钩子，情绪分析再次注入情绪，
     形成递归；同时 generate() 不透传 system_prompt。
     """
-    adjuster = _read("iris_memory/emotion/adjuster.py")
+    adjuster = _read("cerebra/emotion/adjuster.py")
     assert "generate_direct(" in adjuster, "潜意识分析没有使用 generate_direct"
     assert "self._llm.generate(" not in adjuster, (
         "潜意识分析不能用 generate()：会递归触发情绪注入"
@@ -254,12 +254,12 @@ def test_emotion_uses_direct_generation():
 
 def test_brain_doc_covers_deep_structures():
     """脑区映射必须覆盖深部结构，否则「新增能力归哪个脑区」的判据不完整。"""
-    brain = _read("BRAIN.md")
+    brain = _read("CEREBRA.md")
     for term in ("海马体", "杏仁体", "丘脑", "下丘脑"):
-        assert term in brain, f"BRAIN.md 缺少「{term}」的结构映射"
+        assert term in brain, f"CEREBRA.md 缺少「{term}」的结构映射"
     # 四大脑叶也要在
     for lobe in ("额叶", "顶叶", "颞叶", "枕叶"):
-        assert lobe in brain, f"BRAIN.md 缺少「{lobe}」"
+        assert lobe in brain, f"CEREBRA.md 缺少「{lobe}」"
 
 
 # ======================================================================
@@ -273,7 +273,7 @@ def test_brain_doc_covers_deep_structures():
 
 def test_inference_backend_contract_exists():
     """协议与归一化结果必须在位。"""
-    backend = _read("iris_memory/llm/backend.py")
+    backend = _read("cerebra/llm/backend.py")
     assert "class InferenceBackend" in backend, "InferenceBackend 协议被删除了"
     assert "class InferenceResult" in backend, "InferenceResult 被删除了"
     assert "def extract_usage(" in backend, "extract_usage 被删除了"
@@ -290,7 +290,7 @@ def test_llm_manager_has_no_host_import():
 
     这是解耦的核心验收项：无 astrbot import、无 self._context 调用。
     """
-    manager = _read("iris_memory/llm/manager.py")
+    manager = _read("cerebra/llm/manager.py")
     for line in manager.splitlines():
         bare = line.strip()
         assert not (
@@ -303,7 +303,7 @@ def test_llm_manager_has_no_host_import():
 
 def test_astrbot_backend_is_isolated():
     """宿主接触面必须集中在 backends/astrbot.py。"""
-    backend_impl = _read("iris_memory/llm/backends/astrbot.py")
+    backend_impl = _read("cerebra/llm/backends/astrbot.py")
     assert "class AstrBotInferenceBackend" in backend_impl, "AstrBot 后端实现被删除了"
     assert "llm_generate(" in backend_impl, "后端没有实现宿主钩子链路径"
     assert "text_chat(" in backend_impl, "后端没有实现直连 Provider 路径"
@@ -311,7 +311,7 @@ def test_astrbot_backend_is_isolated():
 
 def test_llm_manager_accepts_custom_backend():
     """LLMManager 必须允许注入自定义后端，否则无法脱离宿主。"""
-    manager = _read("iris_memory/llm/manager.py")
+    manager = _read("cerebra/llm/manager.py")
     assert "backend: Optional[\"InferenceBackend\"] = None" in manager, (
         "LLMManager.__init__ 没有 backend 注入参数"
     )
@@ -331,14 +331,14 @@ def test_kb_module_exists():
     """知识模块的四个部件必须在位。"""
     from pathlib import Path
 
-    root = Path(__file__).resolve().parents[2] / "iris_memory" / "kb"
+    root = Path(__file__).resolve().parents[2] / "cerebra" / "kb"
     for name in ("__init__.py", "source.py", "astrbot_kb.py", "component.py"):
         assert (root / name).is_file(), f"知识模块缺少 {name}"
 
 
 def test_kb_component_is_registered():
     """组件必须被 create_components 注册。"""
-    lifecycle = _read("iris_memory/core/lifecycle.py")
+    lifecycle = _read("cerebra/core/lifecycle.py")
     assert "KnowledgeComponent" in lifecycle, "知识组件没有在 lifecycle 中被引用"
     assert 'config.get("kb.enable")' in lifecycle, (
         "知识组件注册没有按 kb.enable 守卫"
@@ -347,7 +347,7 @@ def test_kb_component_is_registered():
 
 def test_kb_injection_is_wired():
     """知识必须进入注入链路，且排在 L3 之后、learning 之前。"""
-    hook = _read("iris_memory/core/llm_request_hook.py")
+    hook = _read("cerebra/core/llm_request_hook.py")
     assert "async def _collect_kb_context(" in hook, "知识收集函数被删除了"
     preprocess = _function_body(hook, "async def preprocess_llm_request(")
     assert "_collect_kb_context(" in preprocess, "知识收集没有接入请求预处理"
@@ -370,7 +370,7 @@ def test_kb_probes_are_present():
     - 返回形态探针：区分 None（无命中）与 {}（无可用库）；
     - 覆盖面探针：健康库无命中记入 partial_sources。
     """
-    impl = _read("iris_memory/kb/astrbot_kb.py")
+    impl = _read("cerebra/kb/astrbot_kb.py")
     assert "get_kb_by_name" in impl, "缺少名字解析探针"
     assert "init_error" in impl, "没有检查 KB 的初始化错误"
     assert "outcome.missing" in impl, "没有记录缺失的知识源"
@@ -378,7 +378,7 @@ def test_kb_probes_are_present():
     assert "partial_sources" in impl, "没有记录覆盖面缺口"
     assert "failed = True" in impl, "检索异常没有标记 failed"
 
-    src = _read("iris_memory/kb/source.py")
+    src = _read("cerebra/kb/source.py")
     assert "def degraded(" in src, "SearchOutcome 缺少 degraded"
     assert "def coverage_incomplete(" in src, "SearchOutcome 缺少 coverage_incomplete"
     assert "partial_sources" in src, "SearchOutcome 缺少 partial_sources 字段"
@@ -386,14 +386,14 @@ def test_kb_probes_are_present():
 
 def test_kb_never_raises():
     """知识检索绝不能把异常抛给对话主链。"""
-    impl = _read("iris_memory/kb/astrbot_kb.py")
+    impl = _read("cerebra/kb/astrbot_kb.py")
     # 宿主的三类异常都要在内部消化
     assert "except ValueError" in impl, "没有捕获宿主的 ValueError"
     assert impl.count("except Exception") >= 2, (
         "捕获点不足：解析、检索、格式化都应各自兜底"
     )
     # 格式化层不能抛
-    comp = _read("iris_memory/kb/component.py")
+    comp = _read("cerebra/kb/component.py")
     assert "if not outcome.usable:" in comp, (
         "format_for_injection 没有在无证据时提前返回空串"
     )
@@ -401,7 +401,7 @@ def test_kb_never_raises():
 
 def test_kb_is_budgeted():
     """外部知识必须参与预算裁剪，且无内容时不影响既有分配。"""
-    hook = _read("iris_memory/core/llm_request_hook.py")
+    hook = _read("cerebra/core/llm_request_hook.py")
     budget = _function_body(hook, "def _apply_request_budget(")
     assert '("kb", kb_text' in budget, "知识段没有进入预算分配"
     assert "total_ratio > 1.0" in budget, (
@@ -427,19 +427,19 @@ def test_brain_routes_are_registered():
 
     route_file = (
         Path(__file__).resolve().parents[2]
-        / "iris_memory"
+        / "cerebra"
         / "web"
         / "routes"
         / "brain.py"
     )
     assert route_file.is_file(), "缺少 brain.py 路由文件"
 
-    body = _read("iris_memory/web/routes/brain.py")
+    body = _read("cerebra/web/routes/brain.py")
     assert "/brain" in body, "路由前缀不是 /brain"
     for endpoint in ("/overview", "/emotion/users", "/emotion/reset", "/kb/probe"):
         assert endpoint in body, f"缺少接口 {endpoint}"
 
-    web_init = _read("iris_memory/web/__init__.py")
+    web_init = _read("cerebra/web/__init__.py")
     assert "register_brain_routes" in web_init, "路由没有在 web/__init__ 中注册"
 
 
@@ -447,7 +447,7 @@ def test_brain_frontend_is_wired():
     """前端 API、视图、路由、导航四处必须齐全。"""
     from pathlib import Path
 
-    root = Path(__file__).resolve().parents[2] / "iris_memory" / "web" / "frontend"
+    root = Path(__file__).resolve().parents[2] / "cerebra" / "web" / "frontend"
     view = root / "src" / "views" / "BrainView.vue"
     api = root / "src" / "api" / "brain.ts"
     assert view.is_file(), "缺少 BrainView.vue"
@@ -470,7 +470,7 @@ def test_brain_view_covers_three_panels():
 
     view = (
         Path(__file__).resolve().parents[2]
-        / "iris_memory"
+        / "cerebra"
         / "web"
         / "frontend"
         / "src"
@@ -491,7 +491,7 @@ def test_brain_panel_exposes_health_not_just_counts():
 
     view = (
         Path(__file__).resolve().parents[2]
-        / "iris_memory"
+        / "cerebra"
         / "web"
         / "frontend"
         / "src"
@@ -514,14 +514,14 @@ def test_brain_panel_exposes_health_not_just_counts():
 
 
 def _load_session_module():
-    """把 iris_memory/session.py 作为独立模块加载。
+    """把 cerebra/session.py 作为独立模块加载。
 
     它刻意零包内依赖（不 import core/platform），因此可以在没有 AstrBot
     运行时的环境下直接加载并做真实行为测试。
     """
     import importlib.util
 
-    path = ROOT / "iris_memory" / "session.py"
+    path = ROOT / "cerebra" / "session.py"
     spec = importlib.util.spec_from_file_location("iris_session_under_test", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -530,7 +530,7 @@ def _load_session_module():
 
 def test_session_module_is_host_free():
     """session.py 不得依赖包内模块，否则 platform 导入它会形成循环。"""
-    source = _read("iris_memory/session.py")
+    source = _read("cerebra/session.py")
     for line in source.splitlines():
         bare = line.strip()
         assert not bare.startswith("from .."), f"session.py 不应有包内相对导入：{bare}"
@@ -629,7 +629,7 @@ def test_session_ref_prefers_legacy_key_over_platform_key():
 def test_session_format_has_single_source():
     """私聊前缀与 umo 取值都必须只有一处权威定义。"""
     # 前缀常量只在 session.py 定义
-    base = _read("iris_memory/platform/base.py")
+    base = _read("cerebra/platform/base.py")
     assert 'PRIVATE_SESSION_PREFIX = "private:"' not in base, (
         "platform/base.py 又自己定义了私聊前缀，格式出现第二处权威"
     )
@@ -642,7 +642,7 @@ def test_session_format_has_single_source():
 
     # 不再有各写一遍的 umo 取值（session.py 是唯一权威，本身除外）
     offenders = []
-    for path in (ROOT / "iris_memory").rglob("*.py"):
+    for path in (ROOT / "cerebra").rglob("*.py"):
         if path.name == "session.py":
             continue
         text = path.read_text(encoding="utf-8-sig", errors="ignore")
@@ -681,7 +681,7 @@ def test_session_ref_is_wired_into_business_layers():
         "主动回复的会话键仍在自行拼接私聊前缀"
     )
 
-    collector = _read("iris_memory/persona_evolution/collector.py")
+    collector = _read("cerebra/persona_evolution/collector.py")
     assert "SessionRef.from_event(" in collector, (
         "语料采集器的私聊键没有改用 SessionRef"
     )
@@ -690,35 +690,35 @@ def test_session_ref_is_wired_into_business_layers():
 # ======================================================================
 # 品牌（1.5.1）
 #
-# 插件对外叫「大脑」，但**标识名不能改**——name 决定数据目录，
-# 改了会让 data/plugin_data/astrbot_plugin_iris_brain/ 变成孤儿。
+# 插件对外叫 Cerebra，但**标识名不能改**——name 决定数据目录，
+# 改了会让 data/plugin_data/astrbot_plugin_cerebra/ 变成孤儿。
 # 这两件事容易被一起改错，所以各钉一条断言。
 # ======================================================================
 
 
 def test_brand_is_brain_but_identifier_is_frozen():
-    """展示名是「大脑」，识别名必须保持 astrbot_plugin_iris_brain。"""
+    """展示名是 Cerebra，识别名必须保持 astrbot_plugin_cerebra。"""
     metadata = _read(METADATA)
-    assert "astrbot_plugin_iris_brain" in metadata, "插件识别名被改动，会导致数据目录孤儿化"
+    assert "astrbot_plugin_cerebra" in metadata, "插件识别名被改动，会导致数据目录孤儿化"
     match = re.search(r"^display_name:\s*(.+?)\s*(?:#.*)?$", metadata, re.MULTILINE)
     assert match, "metadata.yaml 缺少 display_name"
-    assert match.group(1).strip() == "大脑", (
-        f"展示名应为「大脑」，实际为「{match.group(1).strip()}」"
+    assert match.group(1).strip() == "Cerebra", (
+        f"展示名应为 Cerebra，实际为「{match.group(1).strip()}」"
     )
 
 
 def test_brain_logo_and_ui_brand():
-    """图标与前端品牌文案必须同步为大脑。"""
+    """图标与前端品牌文案必须同步为 Cerebra。"""
     logo = ROOT / "logo.png"
     assert logo.is_file(), "缺少插件图标 logo.png"
     assert logo.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", "logo.png 不是合法 PNG"
 
-    app = _read("iris_memory/web/frontend/src/App.vue")
-    assert 'title="大脑"' in app, "侧边栏品牌名没有改为「大脑」"
-    assert "mdi-brain" in app, "侧边栏品牌图标没有改为大脑图标"
+    app = _read("cerebra/web/frontend/src/App.vue")
+    assert 'title="Cerebra"' in app, "侧边栏品牌名没有改为 Cerebra"
+    assert "mdi-brain" in app, "侧边栏品牌图标没有改为脑图标"
 
-    html = _read("iris_memory/web/frontend/index.html")
-    assert "<title>大脑 - AstrBot</title>" in html, "页面标题没有改为「大脑」"
+    html = _read("cerebra/web/frontend/index.html")
+    assert "<title>Cerebra - AstrBot</title>" in html, "页面标题没有改为 Cerebra"
 
 
 # ======================================================================
@@ -736,7 +736,7 @@ def test_brain_logo_and_ui_brand():
 
 def test_l2_retrieval_supports_user_isolation():
     """向量路与关键词路都必须带 user_id 并做归属过滤。"""
-    adapter = _read("iris_memory/l2_memory/adapter.py")
+    adapter = _read("cerebra/l2_memory/adapter.py")
 
     assert "def _metadata_owned_by(" in adapter, "用户归属判定函数被删除了"
 
@@ -774,7 +774,7 @@ def test_private_isolation_is_wired_into_injection():
     assert "if not group_id" in hook, "缺少「私聊才按用户隔离」的判定"
 
     # 工具侧同样要传，否则 LLM 工具能绕过隔离读到别人的私聊记忆
-    tool = _read("iris_memory/tools/search_memory.py")
+    tool = _read("cerebra/tools/search_memory.py")
     assert "user_id=user_id if not group_id else None" in tool, (
         "search_memory 工具没有传 user_id，可绕过私聊隔离"
     )
@@ -803,7 +803,7 @@ def test_private_isolation_regression_suite_exists():
 
 def test_jargon_candidate_delete_expands_cluster():
     """删除候选必须按簇成员展开，且清理证据行。"""
-    storage_src = _read("iris_memory/learning/storage.py")
+    storage_src = _read("cerebra/learning/storage.py")
 
     assert "def delete_jargon_candidates(" in storage_src, (
         "暗语候选删除方法被删除了"
@@ -813,18 +813,18 @@ def test_jargon_candidate_delete_expands_cluster():
     assert "jargon_candidate WHERE id IN" in body, "删除候选没有按 id 批量删除"
 
     # 前端必须传簇的 candidate_ids，而不是代表行 id
-    view = _read("iris_memory/web/frontend/src/views/LearningView.vue")
+    view = _read("cerebra/web/frontend/src/views/LearningView.vue")
     assert "confirmDeleteCandidate" in view, "候选表格的删除入口被删除了"
     assert "item.candidate_ids" in view, (
         "前端没有用 candidate_ids 删除，只删代表行会让簇重新出现"
     )
 
-    api = _read("iris_memory/web/frontend/src/api/learning.ts")
+    api = _read("cerebra/web/frontend/src/api/learning.ts")
     assert "deleteJargonCandidates" in api, "前端候选删除 API 封装被删除了"
     assert "candidate_ids: candidateIds" in api, "候选删除 API 没有传 candidate_ids"
 
     # 后端路由必须在位
-    routes = _read("iris_memory/web/routes/learning.py")
+    routes = _read("cerebra/web/routes/learning.py")
     assert "candidates/delete" in routes, "候选删除路由被删除了"
     assert "def delete_jargon_candidates(" in routes, "候选删除处理器被删除了"
 
@@ -851,18 +851,18 @@ def test_jargon_candidate_delete_regression_suite_exists():
 
 def test_favorability_owned_by_emotion():
     """画像不再演化 favorability，且由配置开关控制可回退。"""
-    defaults = _read("iris_memory/config/defaults.py")
+    defaults = _read("cerebra/config/defaults.py")
     assert "favorability_owned_by_emotion" in defaults, (
         "好感度归属开关被删除了，无法回退到画像维护"
     )
 
-    user_profile = _read("iris_memory/profile/user_profile.py")
+    user_profile = _read("cerebra/profile/user_profile.py")
     body = _function_body(user_profile, "async def update_from_analysis(")
     assert "favorability_owned_by_emotion" in body, (
         "画像更新没有检查归属开关，会与情绪中枢重复演化好感度"
     )
 
-    analyzer = _read("iris_memory/profile/analyzer.py")
+    analyzer = _read("cerebra/profile/analyzer.py")
     fav = _function_body(analyzer, "def _favorability_enabled(")
     assert "favorability_owned_by_emotion" in fav, (
         "画像分析仍在产出 favorability_delta，会产生第二套好感度"
@@ -876,7 +876,7 @@ def test_favorability_injected_once_only():
         "注入链路没有检查归属开关，模型会看到两个好感度数字"
     )
     # 情绪中枢的注入必须保留好感度
-    component = _read("iris_memory/emotion/component.py")
+    component = _read("cerebra/emotion/component.py")
     assert "好感 " in component or "好感度" in component, (
         "情绪中枢不再注入好感度，合并后就没有任何地方显示它了"
     )
@@ -884,7 +884,7 @@ def test_favorability_injected_once_only():
 
 def test_emotion_seeds_affection_from_profile():
     """老用户的画像好感度必须能迁入情绪中枢，否则会被重置成初值。"""
-    component = _read("iris_memory/emotion/component.py")
+    component = _read("cerebra/emotion/component.py")
     assert "def _seed_affection_from_profile(" in component, (
         "缺少好感度迁移函数，老用户的历史好感度会丢失"
     )
@@ -915,7 +915,7 @@ def test_merge_weight_policy_is_documented():
 # ======================================================================
 # 插件标识符改名（1.00.0）
 #
-# name 从 astrbot_plugin_iris_memory 改为 astrbot_plugin_iris_brain。
+# name 从 astrbot_plugin_iris_memory 改为 astrbot_plugin_cerebra。
 # 改名会让宿主读空数据目录，所以必须配一个迁移脚本；这两件事缺一不可，
 # 各钉一条断言。
 # ======================================================================
@@ -924,18 +924,18 @@ def test_merge_weight_policy_is_documented():
 def test_plugin_identifier_rename_is_consistent():
     """标识符与全部代码引用必须一致，且迁移脚本必须在位。"""
     metadata = _read(METADATA)
-    assert "name: astrbot_plugin_iris_brain" in metadata, (
-        "插件标识符不是 astrbot_plugin_iris_brain"
+    assert "name: astrbot_plugin_cerebra" in metadata, (
+        "插件标识符不是 astrbot_plugin_cerebra"
     )
     assert "astrbot_plugin_iris_memory" not in metadata, (
-        "metadata.yaml 仍残留旧标识符"
+        "metadata.yaml 仍残留旧标识符 astrbot_plugin_iris_memory"
     )
 
     # 代码层不得残留旧标识符（会指向错误的 API 前缀与数据目录）
     for rel in (
         "main.py",
-        "iris_memory/core/logger.py",
-        "iris_memory/web/routes/brain.py",
+        "cerebra/core/logger.py",
+        "cerebra/web/routes/brain.py",
         "tests/conftest.py",
     ):
         body = _read(rel)
@@ -949,7 +949,12 @@ def test_plugin_identifier_rename_is_consistent():
         "缺少数据目录迁移脚本：改名后宿主会读空目录，必须提供迁移手段"
     )
     body = migrator.read_text(encoding="utf-8-sig")
-    assert "astrbot_plugin_iris_memory" in body and "astrbot_plugin_iris_brain" in body, (
-        "迁移脚本没有同时包含新旧标识符"
+    # OLD_NAME 必须是旧标识符：批量改名时它极易被一起替换成新名，
+    # 那样脚本会把「新目录复制到新目录」，实际什么都没迁移。
+    assert 'OLD_NAME = "astrbot_plugin_iris_memory"' in body, (
+        "迁移脚本的 OLD_NAME 不是旧标识符——批量改名时被误改了，脚本已失效"
+    )
+    assert 'NEW_NAME = "astrbot_plugin_cerebra"' in body, (
+        "迁移脚本的 NEW_NAME 不是新标识符"
     )
     assert "--rollback" in body, "迁移脚本缺少回滚能力"

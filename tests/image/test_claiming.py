@@ -3,8 +3,8 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from astrbot_plugin_iris_brain.iris_memory.image.models import ImageParseStatus, ImageQueueItem
-from astrbot_plugin_iris_brain.iris_memory.l1_buffer.buffer import L1Buffer
+from astrbot_plugin_cerebra.cerebra.image.models import ImageParseStatus, ImageQueueItem
+from astrbot_plugin_cerebra.cerebra.l1_buffer.buffer import L1Buffer
 
 
 @pytest.mark.asyncio

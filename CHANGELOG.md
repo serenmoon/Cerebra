@@ -9,19 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.00.0] - 2026-12-14
 
-**独立仓库重启：插件标识符改为 `astrbot_plugin_iris_brain`，版本重编为 `1.00.0`。**
+**独立仓库重启：全项目更名为 Cerebra，标识符改为 `astrbot_plugin_cerebra`。**
 
-> 本版本之前的全部记录（`1.0.0`–`5.01.1`）保留在下方，属旧标识符
-> `astrbot_plugin_iris_memory` 时期的历史，不再改动。
+> 本版本之前的全部记录（`1.0.0`–`5.01.1`）保留在下方，属旧名时期
+> （`astrbot_plugin_iris_memory` / `iris-brain`）的历史，不再改动。
 
 ### Changed（不兼容）
 
-- **插件标识符 `name`**：`astrbot_plugin_iris_memory` → `astrbot_plugin_iris_brain`。
-  这是 `metadata.yaml` 里决定数据目录的字段，改名后宿主会读空目录，
-  表现为「所有记忆、画像、情绪数据都不见了」——数据还在旧目录里，只是读不到。
-- **版本号重编**：`5.01.1` → `1.00.0`。新仓库从 1.00.0 起算，与旧仓库版本线脱钩。
-- 全部 12 个 Web 路由的 `PLUGIN_NAME` 常量、`main.py`、`logger.py`、
-  `tests/conftest.py` 的包名注册同步更新。
+| 项 | 改前 | 改后 |
+| --- | --- | --- |
+| 展示名 `display_name` | 大脑 | **Cerebra** |
+| 插件标识符 `name` | `astrbot_plugin_iris_memory` | **`astrbot_plugin_cerebra`** |
+| 代码包目录 | `iris_memory/` | **`cerebra/`** |
+| 页面目录 | `pages/iris/` | **`pages/cerebra/`** |
+| 定位文档 | `BRAIN.md` | **`CEREBRA.md`** |
+| 仓库 | `serenmoon/iris-brain` | **`serenmoon/Cerebra`** |
+| 日志前缀 | `[iris-memory:xxx]` | **`[cerebra:xxx]`** |
+| 版本号 | `5.01.1` | **`1.00.0`**（新仓库重新起算） |
+
+批量替换范围：**182 个文件、993 处**包名引用，外加标识符 883 处、
+品牌名 34 处、仓库地址 11 处、日志前缀 9 处。
 
 ### Added
 
@@ -36,7 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 **改标识符后必须迁移数据目录，否则插件读到空库。**
 
 ```bash
-# 1. 先停插件（面板 → 插件 → 大脑 → 停用）
+# 1. 先停插件（面板 → 插件 → Cerebra → 停用）
 # 2. 预演
 python3 scripts/migrate_plugin_data.py --data-root /AstrBot/data/plugin_data --dry-run
 # 3. 实际迁移
@@ -48,17 +55,23 @@ rm -rf /AstrBot/data/plugin_data/astrbot_plugin_iris_memory
 
 ### Verified
 
-- 守卫测试 **56 项**全部通过
-- 全量 `pytest tests/`：**2132 passed, 17 failed**，
-  与改名前的失败集合逐条一致，**零新增回归**
-- 迁移脚本实测（本地沙箱）：
-  - 预演不改动文件
-  - 复制后文件数一致（3 → 3）
-  - SQLite 数据完整性通过（`SELECT` 读出原值）
-  - 重复运行拒绝执行（新目录非空）
-  - `--rollback` 正常回滚
-- `vue-tsc --noEmit` 通过；`vite build` 成功
-- 构建产物中旧标识符已清除（前端走桥接层，不硬编码插件名）
+- 守卫测试 **57 项**全部通过
+- 全量 `pytest tests/`：**2132 passed, 18 failed**。
+  其中 1 项 `test_migrate_on_model_change_when_unavailable` 是 **Windows 文件锁**
+  （`WinError 32: metadata.db 正被另一进程使用`），已用改名前的提交 `e8f2a9b`
+  检出到独立 worktree 对照，**同样失败**，确认与本此改名无关。
+  其余失败集合与改名前的既存问题逐条一致。
+- 迁移脚本实测（本地沙箱）：预演/复制/SQLite 完整性/重复拒绝/回滚 五项全过
+- `python -m compileall cerebra main.py` 通过（包改名后导入链完整）
+- `vue-tsc --noEmit` 通过；`vite build` 成功，产物输出到 `pages/cerebra/`
+
+### 保留未改的部分
+
+- **CHANGELOG 历史记录**：`1.0.0`–`5.01.1` 的旧名保留，改了等于篡改历史
+  （例如「插件标识名保持不变」在当时是正确的）
+- **「大脑状态」等功能页名**：这是脑区术语（颞叶/额叶/海马体），不是品牌名，
+  改掉会让功能含义变模糊
+- **`.zcode/plans/` 历史计划文档**：其中的路径引用是当时的真实记录
 
 ### 为什么 CHANGELOG 里还留着旧名
 

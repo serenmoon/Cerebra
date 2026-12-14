@@ -2,8 +2,8 @@ import asyncio
 
 import pytest
 
-from astrbot_plugin_iris_brain.iris_memory.llm.policy import CallPriority
-from astrbot_plugin_iris_brain.iris_memory.tasks.work_queue import BoundedWorkQueue
+from astrbot_plugin_cerebra.cerebra.llm.policy import CallPriority
+from astrbot_plugin_cerebra.cerebra.tasks.work_queue import BoundedWorkQueue
 
 
 @pytest.mark.asyncio

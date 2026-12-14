@@ -9,7 +9,7 @@ from astrbot.core.message.message_event_result import (
     ResultContentType,
 )
 
-from astrbot_plugin_iris_brain.iris_memory.extras.error_friendly import (
+from astrbot_plugin_cerebra.cerebra.extras.error_friendly import (
     ErrorFriendlyMessages,
     ErrorFriendlyProcessor,
 )

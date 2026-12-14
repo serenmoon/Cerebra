@@ -5,13 +5,13 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from astrbot_plugin_iris_brain.iris_memory.core import components as components_module
-from astrbot_plugin_iris_brain.iris_memory.core.components import (
+from astrbot_plugin_cerebra.cerebra.core import components as components_module
+from astrbot_plugin_cerebra.cerebra.core.components import (
     Component,
     ComponentManager,
     InitMode,
 )
-from astrbot_plugin_iris_brain.iris_memory.core.lifecycle import (
+from astrbot_plugin_cerebra.cerebra.core.lifecycle import (
     _start_scheduled_tasks_deferred,
 )
 
@@ -148,7 +148,7 @@ async def test_dream_registration_follows_l2_recoverability(
     manager, scheduler, config = _deferred_manager(l2)
 
     with patch(
-        "astrbot_plugin_iris_brain.iris_memory.config.get_config", return_value=config
+        "astrbot_plugin_cerebra.cerebra.config.get_config", return_value=config
     ):
         await _start_scheduled_tasks_deferred(manager)
 

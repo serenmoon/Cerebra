@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, MagicMock, Mock
 
 import pytest
 
-from astrbot_plugin_iris_brain.main import IrisMemoryPlugin
+from astrbot_plugin_cerebra.main import IrisMemoryPlugin
 
 
 @pytest.mark.asyncio

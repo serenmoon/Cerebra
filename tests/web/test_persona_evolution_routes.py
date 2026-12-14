@@ -14,14 +14,14 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from quart import Quart, request
 
-from astrbot_plugin_iris_brain.iris_memory.config import init_config
-from astrbot_plugin_iris_brain.iris_memory.config.config import reset_config
-from astrbot_plugin_iris_brain.iris_memory.persona_evolution import PersonaEvolutionStorage
-from astrbot_plugin_iris_brain.iris_memory.persona_evolution.storage import (
+from astrbot_plugin_cerebra.cerebra.config import init_config
+from astrbot_plugin_cerebra.cerebra.config.config import reset_config
+from astrbot_plugin_cerebra.cerebra.persona_evolution import PersonaEvolutionStorage
+from astrbot_plugin_cerebra.cerebra.persona_evolution.storage import (
     PE_EXPORT_VERSION,
 )
-from astrbot_plugin_iris_brain.iris_memory.persona_evolution.service import PersonaEvolutionService
-from astrbot_plugin_iris_brain.iris_memory.web.routes import persona_evolution as pe_routes
+from astrbot_plugin_cerebra.cerebra.persona_evolution.service import PersonaEvolutionService
+from astrbot_plugin_cerebra.cerebra.web.routes import persona_evolution as pe_routes
 from tests.persona_evolution.conftest import make_job, seed_samples
 from tests.persona_evolution.fakes import (
     ANALYSIS_MODULE,
@@ -35,7 +35,7 @@ from tests.persona_evolution.fakes import (
     good_review_json,
 )
 
-PREFIX = "/astrbot_plugin_iris_brain/persona-evolution"
+PREFIX = "/astrbot_plugin_cerebra/persona-evolution"
 
 BASE = "你是 Iris，一个群聊助手。"
 CANDIDATE = BASE + "\n\n<!-- IRIS_EVOLUTION:BEGIN v1 -->\n旧风格\n<!-- IRIS_EVOLUTION:END -->\n"
@@ -184,15 +184,15 @@ class TestDynamicRouting:
 
 @pytest.mark.asyncio
 async def test_all_registered_routes_use_supported_parameters():
-    from astrbot_plugin_iris_brain.iris_memory.proactive.api import register_web_apis
-    from astrbot_plugin_iris_brain.iris_memory.web import register_all_routes
+    from astrbot_plugin_cerebra.cerebra.proactive.api import register_web_apis
+    from astrbot_plugin_cerebra.cerebra.web import register_all_routes
 
     context = FakeWebContext()
     register_all_routes(context)
     stats = Mock()
     stats.get_group_detail.return_value = {"group_id": "group-123"}
     register_web_apis(
-        context=context, plugin_name="astrbot_plugin_iris_brain",
+        context=context, plugin_name="astrbot_plugin_cerebra",
         state=Mock(), stats=stats, window=Mock(), kv_save=Mock(),
     )
     dynamic_routes = [route for route, *_ in context.routes if "<" in route]
@@ -204,7 +204,7 @@ async def test_all_registered_routes_use_supported_parameters():
     app = Quart("test_all_dynamic_routes")
     app.add_url_rule("/<path:subpath>", "dispatch", context.dispatch)
     resp = await app.test_client().get(
-        "/astrbot_plugin_iris_brain/reply/stats/group/group-123"
+        "/astrbot_plugin_cerebra/reply/stats/group/group-123"
     )
     assert resp.status_code == 200
     assert (await resp.get_json())["group_id"] == "group-123"

@@ -7,7 +7,7 @@
 
     data/plugin_data/<name>/
 
-从 ``astrbot_plugin_iris_memory`` 改为 ``astrbot_plugin_iris_brain`` 后，
+从 ``astrbot_plugin_cerebra`` 改为 ``astrbot_plugin_cerebra`` 后，
 宿主会去读一个空目录，表现为「所有记忆、画像、情绪数据都不见了」——
 实际数据还在旧目录里，只是插件读不到。
 
@@ -15,7 +15,7 @@
 
 用法
 ----
-先停插件（面板 → 插件 → 大脑 → 停用），然后：
+先停插件（面板 → 插件 → Cerebra → 停用），然后：
 
     # 预演，只看会做什么，不动文件
     python3 migrate_plugin_data.py --data-root /AstrBot/data/plugin_data --dry-run
@@ -44,7 +44,7 @@ import sys
 from pathlib import Path
 
 OLD_NAME = "astrbot_plugin_iris_memory"
-NEW_NAME = "astrbot_plugin_iris_brain"
+NEW_NAME = "astrbot_plugin_cerebra"
 
 
 def copy_sqlite(src: Path, dst: Path) -> None:
