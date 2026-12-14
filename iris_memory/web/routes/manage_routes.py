@@ -23,7 +23,7 @@ from ...tasks.scheduler import TaskScheduler
 
 logger = get_logger("web.manage")
 
-PLUGIN_NAME = "astrbot_plugin_iris_memory"
+PLUGIN_NAME = "astrbot_plugin_iris_brain"
 
 
 async def clear_l1_buffer():

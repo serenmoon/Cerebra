@@ -15,7 +15,7 @@ import os
 
 logger = get_logger("web.profile")
 
-PLUGIN_NAME = "astrbot_plugin_iris_memory"
+PLUGIN_NAME = "astrbot_plugin_iris_brain"
 
 DEBUG_MODE = os.environ.get("IRIS_DEBUG", "").lower() in ("true", "1", "yes")
 

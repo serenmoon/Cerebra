@@ -46,7 +46,7 @@ class IrisMemoryLoggerAdapter(logging.LoggerAdapter):
 _logger_cache: Dict[str, IrisMemoryLoggerAdapter] = {}
 _cache_lock = threading.Lock()
 
-_PLUGIN_NAME = "astrbot_plugin_iris_memory"
+_PLUGIN_NAME = "astrbot_plugin_iris_brain"
 
 
 def _get_base_logger() -> logging.Logger:

@@ -6,11 +6,11 @@ import pytest
 from astrbot.core.agent.tool import ToolSet
 from astrbot.core.star.context import Context
 
-from astrbot_plugin_iris_memory.iris_memory.proactive.config import ConfigManager
-from astrbot_plugin_iris_memory.iris_memory.proactive.state import StateManager
-from astrbot_plugin_iris_memory.iris_memory.proactive.tools import ToolContext
-from astrbot_plugin_iris_memory.iris_memory.tools import EXPECTED_TOOL_NAMES
-from astrbot_plugin_iris_memory.main import IrisMemoryPlugin
+from astrbot_plugin_iris_brain.iris_memory.proactive.config import ConfigManager
+from astrbot_plugin_iris_brain.iris_memory.proactive.state import StateManager
+from astrbot_plugin_iris_brain.iris_memory.proactive.tools import ToolContext
+from astrbot_plugin_iris_brain.iris_memory.tools import EXPECTED_TOOL_NAMES
+from astrbot_plugin_iris_brain.main import IrisMemoryPlugin
 
 OWNER_MODULE = IrisMemoryPlugin.__module__
 
@@ -62,7 +62,7 @@ def dashboard_service():
     service = ToolsService(core_lifecycle)
 
     star_map[OWNER_MODULE] = SimpleNamespace(
-        name="astrbot_plugin_iris_memory",
+        name="astrbot_plugin_iris_brain",
         display_name=None,
     )
     yield service
@@ -77,4 +77,4 @@ def test_dashboard_serializes_plugin_origin(dashboard_service):
     for tool in context.provider_manager.llm_tools.func_list:
         payload = dashboard_service._serialize_tool(tool, config_entries=[])
         assert payload["origin"] == "plugin"
-        assert payload["origin_name"] == "astrbot_plugin_iris_memory"
+        assert payload["origin_name"] == "astrbot_plugin_iris_brain"

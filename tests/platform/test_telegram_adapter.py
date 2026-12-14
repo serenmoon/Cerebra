@@ -7,13 +7,13 @@ from unittest.mock import patch
 import pytest
 from astrbot.api.message_components import Reply
 
-from astrbot_plugin_iris_memory.iris_memory.platform import factory
-from astrbot_plugin_iris_memory.iris_memory.platform import get_adapter
-from astrbot_plugin_iris_memory.iris_memory.platform.telegram import TelegramAdapter
+from astrbot_plugin_iris_brain.iris_memory.platform import factory
+from astrbot_plugin_iris_brain.iris_memory.platform import get_adapter
+from astrbot_plugin_iris_brain.iris_memory.platform.telegram import TelegramAdapter
 
 from .fakes import FakeAstrBotMessage, FakeEvent, FakeGroup, FakeMessageMember
 
-_CONFIG_PATCH = "astrbot_plugin_iris_memory.iris_memory.config.get_config"
+_CONFIG_PATCH = "astrbot_plugin_iris_brain.iris_memory.config.get_config"
 
 
 @dataclass

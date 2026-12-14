@@ -20,7 +20,7 @@ import time
 
 logger = get_logger("web.stats")
 
-PLUGIN_NAME = "astrbot_plugin_iris_memory"
+PLUGIN_NAME = "astrbot_plugin_iris_brain"
 TOKEN_STATS_DAYS = {1, 7, 30}
 
 

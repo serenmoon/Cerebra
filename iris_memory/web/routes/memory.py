@@ -17,7 +17,7 @@ from ...profile.storage import ProfileStorage
 
 logger = get_logger("web.memory")
 
-PLUGIN_NAME = "astrbot_plugin_iris_memory"
+PLUGIN_NAME = "astrbot_plugin_iris_brain"
 
 
 def get_private_queue_display(l1_buffer: L1Buffer, queue_key: str) -> dict:

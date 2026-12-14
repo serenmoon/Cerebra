@@ -290,8 +290,8 @@ def component_manager(
 @pytest.fixture
 def iris_config(tmp_path: Path):
     """初始化 iris 配置系统（测试后重置全局单例）"""
-    from astrbot_plugin_iris_memory.iris_memory.config import init_config
-    from astrbot_plugin_iris_memory.iris_memory.config.config import reset_config
+    from astrbot_plugin_iris_brain.iris_memory.config import init_config
+    from astrbot_plugin_iris_brain.iris_memory.config.config import reset_config
 
     config = init_config(FakeUserConfig(), tmp_path)
     yield config

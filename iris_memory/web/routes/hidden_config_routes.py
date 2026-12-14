@@ -23,7 +23,7 @@ from ...core import get_logger
 
 logger = get_logger("web.hidden_config")
 
-PLUGIN_NAME = "astrbot_plugin_iris_memory"
+PLUGIN_NAME = "astrbot_plugin_iris_brain"
 
 
 def _get_field_type(field_obj) -> str:

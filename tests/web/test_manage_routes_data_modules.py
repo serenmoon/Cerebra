@@ -5,11 +5,11 @@ from types import SimpleNamespace
 import pytest
 from quart import Quart
 
-from astrbot_plugin_iris_memory.iris_memory.config import init_config
-from astrbot_plugin_iris_memory.iris_memory.config.config import reset_config
-from astrbot_plugin_iris_memory.iris_memory.learning.storage import LearningStorage
-from astrbot_plugin_iris_memory.iris_memory.persona_evolution import PersonaEvolutionStorage
-from astrbot_plugin_iris_memory.iris_memory.web.routes import manage_routes
+from astrbot_plugin_iris_brain.iris_memory.config import init_config
+from astrbot_plugin_iris_brain.iris_memory.config.config import reset_config
+from astrbot_plugin_iris_brain.iris_memory.learning.storage import LearningStorage
+from astrbot_plugin_iris_brain.iris_memory.persona_evolution import PersonaEvolutionStorage
+from astrbot_plugin_iris_brain.iris_memory.web.routes import manage_routes
 from tests.persona_evolution.conftest import make_job, seed_samples
 
 
@@ -68,7 +68,7 @@ async def test_delete_learning_data(manage_env):
     manage_env.learning.insert_jargon("g", "yyds", "永远的神", 0.9)
 
     response = await manage_env.app.test_client().post(
-        "/astrbot_plugin_iris_memory/manage/learning/delete"
+        "/astrbot_plugin_iris_brain/manage/learning/delete"
     )
     data = await response.get_json()
 
@@ -83,7 +83,7 @@ async def test_delete_persona_evolution_data(manage_env):
     seed_samples(manage_env.evolution, 2)
 
     response = await manage_env.app.test_client().post(
-        "/astrbot_plugin_iris_memory/manage/persona-evolution/delete"
+        "/astrbot_plugin_iris_brain/manage/persona-evolution/delete"
     )
     data = await response.get_json()
 

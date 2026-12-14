@@ -7,9 +7,9 @@ import pytest
 from astrbot.core.provider.provider import AbstractProvider
 from astrbot.core.star.context import Context
 
-from astrbot_plugin_iris_memory.iris_memory.llm.manager import LLMManager
+from astrbot_plugin_iris_brain.iris_memory.llm.manager import LLMManager
 
-MANAGER_CONFIG = "astrbot_plugin_iris_memory.iris_memory.llm.manager.get_config"
+MANAGER_CONFIG = "astrbot_plugin_iris_brain.iris_memory.llm.manager.get_config"
 
 
 class FakeChatProvider:

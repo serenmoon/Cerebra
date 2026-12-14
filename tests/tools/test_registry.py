@@ -6,11 +6,11 @@ import pytest
 from astrbot.core.agent.tool import FunctionTool, ToolSet
 from astrbot.core.star.context import Context
 
-from astrbot_plugin_iris_memory.iris_memory.proactive.config import ConfigManager
-from astrbot_plugin_iris_memory.iris_memory.proactive.state import StateManager
-from astrbot_plugin_iris_memory.iris_memory.proactive.tools import ToolContext
-from astrbot_plugin_iris_memory.iris_memory.tools import EXPECTED_TOOL_NAMES, build_llm_tools, register_llm_tools
-from astrbot_plugin_iris_memory.iris_memory.tools.registry import _validate_tools
+from astrbot_plugin_iris_brain.iris_memory.proactive.config import ConfigManager
+from astrbot_plugin_iris_brain.iris_memory.proactive.state import StateManager
+from astrbot_plugin_iris_brain.iris_memory.proactive.tools import ToolContext
+from astrbot_plugin_iris_brain.iris_memory.tools import EXPECTED_TOOL_NAMES, build_llm_tools, register_llm_tools
+from astrbot_plugin_iris_brain.iris_memory.tools.registry import _validate_tools
 
 # 10 个工具的精确 Schema 快照。注册重构必须保持 Schema 深度相等，
 # 任何调整（新增 required/default/minimum/maximum、修改类型）都应单独提交。
@@ -328,7 +328,7 @@ def test_register_writes_plugin_ownership(state, tool_context):
     context = _make_context()
     registered = register_llm_tools(
         context=context,
-        owner_module="data.plugins.astrbot_plugin_iris_memory.main",
+        owner_module="data.plugins.astrbot_plugin_iris_brain.main",
         state=state,
         tool_context=tool_context,
     )
@@ -337,7 +337,7 @@ def test_register_writes_plugin_ownership(state, tool_context):
     assert len(tools) == 10
     assert len(registered) == 10
     assert {tool.handler_module_path for tool in tools} == {
-        "data.plugins.astrbot_plugin_iris_memory.main"
+        "data.plugins.astrbot_plugin_iris_brain.main"
     }
     assert not any(
         tool.handler_module_path.startswith("iris_memory.tools.") for tool in tools
@@ -347,7 +347,7 @@ def test_register_writes_plugin_ownership(state, tool_context):
 def test_double_registration_replaces_without_duplicates(state, tool_context):
     """模拟热重载：同一 ToolSet 连续注册两次，工具不重复、实例被替换。"""
     context = _make_context()
-    owner = "data.plugins.astrbot_plugin_iris_memory.main"
+    owner = "data.plugins.astrbot_plugin_iris_brain.main"
 
     first = register_llm_tools(
         context=context,

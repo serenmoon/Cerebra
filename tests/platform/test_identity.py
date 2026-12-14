@@ -4,19 +4,19 @@ from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 import pytest
 
-from astrbot_plugin_iris_memory.iris_memory.identity import (
+from astrbot_plugin_iris_brain.iris_memory.identity import (
     parse_user_id_aliases,
     resolve_user_id,
 )
-from astrbot_plugin_iris_memory.iris_memory.platform.generic import GenericAdapter
-from astrbot_plugin_iris_memory.iris_memory.profile.models import (
+from astrbot_plugin_iris_brain.iris_memory.platform.generic import GenericAdapter
+from astrbot_plugin_iris_brain.iris_memory.profile.models import (
     UserProfile,
     profile_to_dict,
 )
-from astrbot_plugin_iris_memory.iris_memory.profile.storage import ProfileStorage
+from astrbot_plugin_iris_brain.iris_memory.profile.storage import ProfileStorage
 
-CONFIG = "astrbot_plugin_iris_memory.iris_memory.config.get_config"
-STORAGE_CONFIG = "astrbot_plugin_iris_memory.iris_memory.profile.storage.get_config"
+CONFIG = "astrbot_plugin_iris_brain.iris_memory.config.get_config"
+STORAGE_CONFIG = "astrbot_plugin_iris_brain.iris_memory.profile.storage.get_config"
 
 
 def _config(aliases) -> Mock:

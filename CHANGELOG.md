@@ -7,6 +7,65 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 （暂无）
 
+## [1.00.0] - 2026-12-14
+
+**独立仓库重启：插件标识符改为 `astrbot_plugin_iris_brain`，版本重编为 `1.00.0`。**
+
+> 本版本之前的全部记录（`1.0.0`–`5.01.1`）保留在下方，属旧标识符
+> `astrbot_plugin_iris_memory` 时期的历史，不再改动。
+
+### Changed（不兼容）
+
+- **插件标识符 `name`**：`astrbot_plugin_iris_memory` → `astrbot_plugin_iris_brain`。
+  这是 `metadata.yaml` 里决定数据目录的字段，改名后宿主会读空目录，
+  表现为「所有记忆、画像、情绪数据都不见了」——数据还在旧目录里，只是读不到。
+- **版本号重编**：`5.01.1` → `1.00.0`。新仓库从 1.00.0 起算，与旧仓库版本线脱钩。
+- 全部 12 个 Web 路由的 `PLUGIN_NAME` 常量、`main.py`、`logger.py`、
+  `tests/conftest.py` 的包名注册同步更新。
+
+### Added
+
+- **`scripts/migrate_plugin_data.py`**：数据目录迁移工具。
+  - 默认**复制**而非移动，旧目录保留作即时回滚点
+  - `.db` 文件走 SQLite backup API，避免复制到写了一半的库（含 WAL 未落盘数据）
+  - 支持 `--dry-run` 预演、`--move` 移动模式、`--rollback` 回滚
+  - 新目录非空时拒绝执行，不做隐式合并
+
+### Migration（必做）
+
+**改标识符后必须迁移数据目录，否则插件读到空库。**
+
+```bash
+# 1. 先停插件（面板 → 插件 → 大脑 → 停用）
+# 2. 预演
+python3 scripts/migrate_plugin_data.py --data-root /AstrBot/data/plugin_data --dry-run
+# 3. 实际迁移
+python3 scripts/migrate_plugin_data.py --data-root /AstrBot/data/plugin_data
+# 4. 启动插件，确认数据都在
+# 5. 确认无误后删除旧目录
+rm -rf /AstrBot/data/plugin_data/astrbot_plugin_iris_memory
+```
+
+### Verified
+
+- 守卫测试 **56 项**全部通过
+- 全量 `pytest tests/`：**2132 passed, 17 failed**，
+  与改名前的失败集合逐条一致，**零新增回归**
+- 迁移脚本实测（本地沙箱）：
+  - 预演不改动文件
+  - 复制后文件数一致（3 → 3）
+  - SQLite 数据完整性通过（`SELECT` 读出原值）
+  - 重复运行拒绝执行（新目录非空）
+  - `--rollback` 正常回滚
+- `vue-tsc --noEmit` 通过；`vite build` 成功
+- 构建产物中旧标识符已清除（前端走桥接层，不硬编码插件名）
+
+### 为什么 CHANGELOG 里还留着旧名
+
+`1.0.0`–`5.01.1` 的记录是**旧标识符时期的真实历史**，批量改名会篡改历史
+（例如「插件标识名保持不变」这句话在当时是正确的）。历史保持原样，
+本版本单独说明改名。
+
 ## [5.01.1] - 2026-12-13
 
 **仪表盘可读性修正：三处会让信息读错或读不出来的问题。**

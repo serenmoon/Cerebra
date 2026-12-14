@@ -1,7 +1,7 @@
 """
 人格自迭代管理 API 路由（文档 §17）
 
-统一前缀 /astrbot_plugin_iris_memory/persona-evolution：
+统一前缀 /astrbot_plugin_iris_brain/persona-evolution：
 - Persona：列表（default 标记为不可直接迭代）、克隆 default；
 - Job：CRUD、暂停/恢复/立即迭代、冲突采纳基线；
 - Revision：时间线查询、批准/拒绝/回滚；
@@ -37,7 +37,7 @@ from ...persona_evolution.models import (
 
 logger = get_logger("web.persona_evolution")
 
-PLUGIN_NAME = "astrbot_plugin_iris_memory"
+PLUGIN_NAME = "astrbot_plugin_iris_brain"
 
 DEBUG_MODE = os.environ.get("IRIS_DEBUG", "").lower() in ("true", "1", "yes")
 

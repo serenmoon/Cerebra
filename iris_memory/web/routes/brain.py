@@ -16,7 +16,7 @@ from ...core import get_component_manager, get_logger
 
 logger = get_logger("web.brain")
 
-PLUGIN_NAME = "astrbot_plugin_iris_memory"
+PLUGIN_NAME = "astrbot_plugin_iris_brain"
 
 
 # ----------------------------------------------------------------------

@@ -691,15 +691,15 @@ def test_session_ref_is_wired_into_business_layers():
 # 品牌（1.5.1）
 #
 # 插件对外叫「大脑」，但**标识名不能改**——name 决定数据目录，
-# 改了会让 data/plugin_data/astrbot_plugin_iris_memory/ 变成孤儿。
+# 改了会让 data/plugin_data/astrbot_plugin_iris_brain/ 变成孤儿。
 # 这两件事容易被一起改错，所以各钉一条断言。
 # ======================================================================
 
 
 def test_brand_is_brain_but_identifier_is_frozen():
-    """展示名是「大脑」，识别名必须保持 astrbot_plugin_iris_memory。"""
+    """展示名是「大脑」，识别名必须保持 astrbot_plugin_iris_brain。"""
     metadata = _read(METADATA)
-    assert "astrbot_plugin_iris_memory" in metadata, "插件识别名被改动，会导致数据目录孤儿化"
+    assert "astrbot_plugin_iris_brain" in metadata, "插件识别名被改动，会导致数据目录孤儿化"
     match = re.search(r"^display_name:\s*(.+?)\s*(?:#.*)?$", metadata, re.MULTILINE)
     assert match, "metadata.yaml 缺少 display_name"
     assert match.group(1).strip() == "大脑", (
@@ -910,3 +910,46 @@ def test_merge_weight_policy_is_documented():
     assert "0.3~0.5" in doc or "0.3–0.5" in doc, (
         "用户手工值权重区间被改动或删除"
     )
+
+
+# ======================================================================
+# 插件标识符改名（1.00.0）
+#
+# name 从 astrbot_plugin_iris_memory 改为 astrbot_plugin_iris_brain。
+# 改名会让宿主读空数据目录，所以必须配一个迁移脚本；这两件事缺一不可，
+# 各钉一条断言。
+# ======================================================================
+
+
+def test_plugin_identifier_rename_is_consistent():
+    """标识符与全部代码引用必须一致，且迁移脚本必须在位。"""
+    metadata = _read(METADATA)
+    assert "name: astrbot_plugin_iris_brain" in metadata, (
+        "插件标识符不是 astrbot_plugin_iris_brain"
+    )
+    assert "astrbot_plugin_iris_memory" not in metadata, (
+        "metadata.yaml 仍残留旧标识符"
+    )
+
+    # 代码层不得残留旧标识符（会指向错误的 API 前缀与数据目录）
+    for rel in (
+        "main.py",
+        "iris_memory/core/logger.py",
+        "iris_memory/web/routes/brain.py",
+        "tests/conftest.py",
+    ):
+        body = _read(rel)
+        assert "astrbot_plugin_iris_memory" not in body, (
+            f"{rel} 仍引用旧标识符，改名不彻底"
+        )
+
+    # 改了 name 就必须有迁移脚本，否则老用户数据全变孤儿
+    migrator = ROOT / "scripts/migrate_plugin_data.py"
+    assert migrator.exists(), (
+        "缺少数据目录迁移脚本：改名后宿主会读空目录，必须提供迁移手段"
+    )
+    body = migrator.read_text(encoding="utf-8-sig")
+    assert "astrbot_plugin_iris_memory" in body and "astrbot_plugin_iris_brain" in body, (
+        "迁移脚本没有同时包含新旧标识符"
+    )
+    assert "--rollback" in body, "迁移脚本缺少回滚能力"

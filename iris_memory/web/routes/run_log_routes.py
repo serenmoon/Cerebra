@@ -12,7 +12,7 @@ from ...core.run_log import LOG_TYPES, TYPE_LABELS
 
 logger = get_logger("web.run_log")
 
-PLUGIN_NAME = "astrbot_plugin_iris_memory"
+PLUGIN_NAME = "astrbot_plugin_iris_brain"
 
 
 async def get_run_logs():

@@ -18,7 +18,7 @@ from ...core import get_logger
 
 logger = get_logger("web.ui_preferences")
 
-PLUGIN_NAME = "astrbot_plugin_iris_memory"
+PLUGIN_NAME = "astrbot_plugin_iris_brain"
 _PREFS_FILENAME = "ui_preferences.json"
 
 # 允许存储的键及其默认值

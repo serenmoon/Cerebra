@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from astrbot_plugin_iris_memory.iris_memory.l2_memory.adapter import L2MemoryAdapter
+from astrbot_plugin_iris_brain.iris_memory.l2_memory.adapter import L2MemoryAdapter
 
 
 class LimitedProvider:
@@ -44,7 +44,7 @@ async def test_embed_splits_requests_at_provider_limit(count, expected):
     adapter, config = _adapter(provider)
 
     with patch(
-        "astrbot_plugin_iris_memory.iris_memory.l2_memory.adapter.get_config",
+        "astrbot_plugin_iris_brain.iris_memory.l2_memory.adapter.get_config",
         return_value=config,
     ):
         vectors = await adapter._embed([str(i) for i in range(count)])
@@ -62,7 +62,7 @@ async def test_embed_keeps_input_order_across_batches():
     adapter, config = _adapter(LimitedProvider())
 
     with patch(
-        "astrbot_plugin_iris_memory.iris_memory.l2_memory.adapter.get_config",
+        "astrbot_plugin_iris_brain.iris_memory.l2_memory.adapter.get_config",
         return_value=config,
     ):
         vectors = await adapter._embed([str(i) for i in range(1, 61)])
@@ -78,7 +78,7 @@ async def test_embed_honours_configured_batch_size():
     adapter, config = _adapter(provider, batch_size=10)
 
     with patch(
-        "astrbot_plugin_iris_memory.iris_memory.l2_memory.adapter.get_config",
+        "astrbot_plugin_iris_brain.iris_memory.l2_memory.adapter.get_config",
         return_value=config,
     ):
         await adapter._embed([str(i) for i in range(30)])
@@ -92,7 +92,7 @@ async def test_embed_surfaces_provider_errors():
     adapter, config = _adapter(provider, batch_size=25)
 
     with patch(
-        "astrbot_plugin_iris_memory.iris_memory.l2_memory.adapter.get_config",
+        "astrbot_plugin_iris_brain.iris_memory.l2_memory.adapter.get_config",
         return_value=config,
     ):
         with pytest.raises(ValueError, match="batch size is invalid"):

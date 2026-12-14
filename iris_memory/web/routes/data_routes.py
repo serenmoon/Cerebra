@@ -24,7 +24,7 @@ from ...persona_evolution import PersonaEvolutionComponent
 
 logger = get_logger("web.data")
 
-PLUGIN_NAME = "astrbot_plugin_iris_memory"
+PLUGIN_NAME = "astrbot_plugin_iris_brain"
 
 
 async def export_l2_memory():

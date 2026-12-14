@@ -137,7 +137,7 @@
 | 注入目标 | `req.extra_user_content_parts` | `req.messages` 末条 user 的 `content` |
 | 是否冲突 | **不冲突**（不同字段，叠加生效） | — |
 | 情绪表达 | `profile.emotional_baseline`（稳定/敏感/乐观/低落/焦虑，粗粒度） | 双驱插值出的细粒度情绪标签 |
-| 数据存放 | `plugin_data/astrbot_plugin_iris_memory/` | 自己的 `base_data_path/{bot_id}/`（JSON） |
+| 数据存放 | `plugin_data/astrbot_plugin_iris_brain/` | 自己的 `base_data_path/{bot_id}/`（JSON） |
 
 **风险**：模型会同时收到两套情绪信号——iris 说「此人情感基线稳定」，affection 说「当前对他敌意偏高」。
 两者不矛盾但**未协调**，且 affection 的 `emotion_lock_turns`（默认 5 轮）会让信号在轮次间滞回。

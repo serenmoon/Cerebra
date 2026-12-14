@@ -30,7 +30,7 @@
 
 | 事实 | 值 |
 | --- | --- |
-| 插件标识符 | `astrbot_plugin_iris_memory` —— **永不变**（决定数据目录） |
+| 插件标识符 | `astrbot_plugin_iris_brain` —— **永不变**（决定数据目录） |
 | 展示名 | 大脑 |
 | 仓库 | `github.com/serenmoon/iris-brain`（已与上游脱离） |
 | 当前版本 | 见 `metadata.yaml`（当前 `4.00.0`） |
@@ -38,7 +38,7 @@
 | 语言/许可 | Python 3.12（见 `.python-version`）/ AGPL-3.0 |
 | 代码规模 | `iris_memory/` 约 62k 行、22 个子模块；另有 Vue 3 管理面板 |
 | 定位 | 「大脑」：记忆 + 人格 + 推断 + 知识 + 情绪 + 可观测性 |
-| 血统 | 源自 `leafliber/astrbot_plugin_iris_memory`，作者 Leafiber，署名永久保留 |
+| 血统 | 源自 `leafliber/astrbot_plugin_iris_brain`，作者 Leafiber，署名永久保留 |
 
 一句话：**宿主 AstrBot 提供身体（IM 接入、账号、发送），本仓库提供认知。**
 
@@ -52,7 +52,7 @@
 ### 规则 1：不改插件标识符 `name`
 
 `metadata.yaml` 的 `name` 决定数据目录 `data/plugin_data/<name>/`。
-把它从 `astrbot_plugin_iris_memory` 改成别的，宿主会去读一个空目录，
+把它从 `astrbot_plugin_iris_brain` 改成别的，宿主会去读一个空目录，
 **用户所有记忆、画像、知识图谱、情绪数据瞬间「消失」**（实际还在旧目录里，
 但插件读不到）。
 
@@ -243,7 +243,7 @@ LLMManager → PersonaResolver → L1Buffer → Learning → PersonaEvolution
 
 ## 4. 数据地图
 
-### 4.1 磁盘布局（`data/plugin_data/astrbot_plugin_iris_memory/`）
+### 4.1 磁盘布局（`data/plugin_data/astrbot_plugin_iris_brain/`）
 
 路径来自 `StarTools.get_data_dir()`，即 `data/plugin_data/<name>/`。
 

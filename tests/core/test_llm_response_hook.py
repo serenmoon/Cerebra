@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from astrbot_plugin_iris_memory.iris_memory.core.llm_response_hook import (
+from astrbot_plugin_iris_brain.iris_memory.core.llm_response_hook import (
     handle_llm_response,
 )
 
@@ -32,11 +32,11 @@ async def test_identical_response_in_same_event_is_written_once():
 
     with (
         patch(
-            "astrbot_plugin_iris_memory.iris_memory.platform.get_adapter",
+            "astrbot_plugin_iris_brain.iris_memory.platform.get_adapter",
             return_value=adapter,
         ),
         patch(
-            "astrbot_plugin_iris_memory.iris_memory.core.persona.resolve_persona",
+            "astrbot_plugin_iris_brain.iris_memory.core.persona.resolve_persona",
             new_callable=AsyncMock,
             return_value="default",
         ),

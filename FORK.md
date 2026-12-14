@@ -1,6 +1,6 @@
 # 与上游项目的关系
 
-本仓库（`serenmoon/iris-brain`）源自 [Iris Memory](https://github.com/leafliber/astrbot_plugin_iris_memory)
+本仓库（`serenmoon/iris-brain`）源自 [Iris Memory](https://github.com/leafliber/astrbot_plugin_iris_brain)
 （作者 **Leafiber**），但**已与上游脱离，独立演进**。
 
 本文件是两者关系的**唯一权威说明**。它替代了此前的「Fork 维护说明」——那份文档描述的是
@@ -42,7 +42,7 @@
 | 远程 | 地址 | 用途 |
 | --- | --- | --- |
 | `origin` | `serenmoon/iris-brain` | **当前主仓库**，所有开发以此为准 |
-| `legacy` | `serenmoon/astrbot_plugin_iris_memory` | 脱离前的派生仓库，**只读存档，不再接收提交** |
+| `legacy` | `serenmoon/astrbot_plugin_iris_brain` | 脱离前的派生仓库，**只读存档，不再接收提交** |
 
 | 分支 | 含义 |
 | --- | --- |
@@ -55,7 +55,7 @@
 ```bash
 git config http.sslBackend openssl          # Windows 上 schannel 不可用时必需
 git config core.hooksPath .githooks         # 启用推送前守卫
-git remote add legacy https://github.com/serenmoon/astrbot_plugin_iris_memory.git
+git remote add legacy https://github.com/serenmoon/astrbot_plugin_iris_brain.git
 git remote set-url --push legacy DISABLED   # 防止误推到存档仓库
 ```
 
@@ -106,7 +106,7 @@ git remote set-url --push legacy DISABLED   # 防止误推到存档仓库
 
 | 版本 | 含义 |
 | --- | --- |
-| `1.20` | 脱离上游的最后一个跟随版本（原 `serenmoon/astrbot_plugin_iris_memory` 仓库的终态） |
+| `1.20` | 脱离上游的最后一个跟随版本（原 `serenmoon/astrbot_plugin_iris_brain` 仓库的终态） |
 | `1.0.0` | 本仓库首个正式发布版。仅文档、元信息与仓库归属变更，**无运行时改动**；与 `1.20` 数据完全兼容 |
 | `1.1.0` | **情绪中枢**：双驱情绪模型（力比多/攻击性）收归本仓库，新增 `iris_memory/emotion/`；与第三方 `astrbot_plugin_affection` 功能重叠，需停用其一 |
 | `1.2.0` | **推断层自治**：新增 `InferenceBackend` 协议与 `backends/astrbot.py`，`llm/manager.py` 不再依赖宿主 Provider 内部接口 |
@@ -128,7 +128,7 @@ git remote set-url --push legacy DISABLED   # 防止误推到存档仓库
 > **装到 `4.00.0` 之后此问题已消除**：`4.00.0 > 1.20` 成立，正常的更新提示恢复。
 > 下面这段迁移步骤仅对**仍停留在 `1.5.x` 且想一步到位**的用户需要：
 >
-> 1. 面板 → 插件 → 大脑 → 卸载（**数据目录 `data/plugin_data/astrbot_plugin_iris_memory/` 不要删**）；
+> 1. 面板 → 插件 → 大脑 → 卸载（**数据目录 `data/plugin_data/astrbot_plugin_iris_brain/` 不要删**）；
 > 2. 重新添加仓库 `https://github.com/serenmoon/iris-brain` 安装；
 > 3. 确认版本显示为当前最新版，并检查记忆/画像/知识图谱数据仍在。
 >

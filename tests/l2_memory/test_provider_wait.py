@@ -4,12 +4,12 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
-from astrbot_plugin_iris_memory.iris_memory.l2_memory.adapter import (
+from astrbot_plugin_iris_brain.iris_memory.l2_memory.adapter import (
     EmbeddingProviderNotReadyError,
     L2MemoryAdapter,
 )
 
-ADAPTER_CONFIG = "astrbot_plugin_iris_memory.iris_memory.l2_memory.adapter.get_config"
+ADAPTER_CONFIG = "astrbot_plugin_iris_brain.iris_memory.l2_memory.adapter.get_config"
 
 
 class FakeProvider:

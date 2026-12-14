@@ -1,16 +1,16 @@
 # 大脑 - 三合一智能陪伴
 > 面向 AstrBot 的轻量化三合一智能陪伴插件：记忆、主动回复、人格自学习迭代。
 >
-> 面板与插件市场显示名为 **大脑**；插件标识符仍为 `astrbot_plugin_iris_memory`，
+> 面板与插件市场显示名为 **大脑**；插件标识符仍为 `astrbot_plugin_iris_brain`，
 > 仓库仍为 `serenmoon/iris-brain`——标识符决定数据目录，改名会丢数据，因此刻意不动。
 
 [![AstrBot Plugin](https://img.shields.io/badge/AstrBot-Plugin-6f42c1)](https://github.com/AstrBotDevs/AstrBot)
 [![License](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](#许可证与版权)
 [![License](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](#许可证与版权)
-[![Derived](https://img.shields.io/badge/derived-leafliber%2Fastrbot__plugin__iris__memory-lightgrey)](https://github.com/leafliber/astrbot_plugin_iris_memory)
+[![Derived](https://img.shields.io/badge/derived-leafliber%2Fastrbot__plugin__iris__memory-lightgrey)](https://github.com/leafliber/astrbot_plugin_iris_brain)
 
 > **代码血缘来自上游，技术路线不再跟随上游。**
-> 本仓库源自 [leafliber/astrbot_plugin_iris_memory](https://github.com/leafliber/astrbot_plugin_iris_memory)
+> 本仓库源自 [leafliber/astrbot_plugin_iris_brain](https://github.com/leafliber/astrbot_plugin_iris_brain)
 > （作者 **Leafiber**），自 `1.0.0` 起**与上游脱离、独立演进**。
 > 原始代码版权归原作者所有，本仓库永久保留其署名与 AGPL-3.0 许可。
 
@@ -22,8 +22,8 @@
 | 项目 | 说明 |
 | --- | --- |
 | 本仓库 | [serenmoon/iris-brain](https://github.com/serenmoon/iris-brain)，**独立演进**，非官方、非上游维护 |
-| 血统来源 | [leafliber/astrbot_plugin_iris_memory](https://github.com/leafliber/astrbot_plugin_iris_memory)，作者 **Leafiber**（代码来源，已不再同步） |
-| 当前版本 | **`5.01.1`**（仪表盘可读性修正；与 `1.20` 数据完全兼容，插件标识名未变） |
+| 血统来源 | [leafliber/astrbot_plugin_iris_brain](https://github.com/leafliber/astrbot_plugin_iris_brain)，作者 **Leafiber**（代码来源，已不再同步） |
+| 当前版本 | **`1.00.0`**（独立仓库重启；标识符改为 `astrbot_plugin_iris_brain`，数据需迁移） |
 | 版本规则 | 三段式 `X.YY.Z`：`X` 大版本，`YY` 功能更新，`Z` 缺陷修复；详见 [FORK.md](./FORK.md#五版本规则) |
 | 版权与许可 | 原始代码版权归原作者 **Leafiber** 所有；沿用 **AGPL-3.0**，本仓库自有部分同样以 AGPL-3.0 发布 |
 | 与上游的关系 | **派生但已脱离**：保留血缘与署名，停止 rebase 同步，独立定义产品方向；详见 [FORK.md](./FORK.md) |
@@ -42,7 +42,7 @@
 | 平台 | Telegram 专用适配器：图片下载与解析、引用消息还原、`message_id`，替代原先的通用降级 |
 | 稳定性 | 错误友好化严格判定，不再把含 API/错误字样的正常回复替换成友好提示；拦截时记录原始错误 |
 
-完整清单、守卫断言与实现位置见 [FORK.md](./FORK.md)；本仓库向上游提交的问题见 [Issue #50–#56](https://github.com/leafliber/astrbot_plugin_iris_memory/issues)。
+完整清单、守卫断言与实现位置见 [FORK.md](./FORK.md)；本仓库向上游提交的问题见 [Issue #50–#56](https://github.com/leafliber/astrbot_plugin_iris_brain/issues)。
 
 ---
 
@@ -159,7 +159,7 @@
 1. 在 AstrBot 面板的插件页添加仓库地址 `https://github.com/serenmoon/iris-brain`，安装后按面板提示重载；
 2. 或将本仓库克隆到 AstrBot 的 `data/plugins/` 目录下，然后重启 AstrBot。
 
-需要官方版本时，请改用上游 [leafliber/astrbot_plugin_iris_memory](https://github.com/leafliber/astrbot_plugin_iris_memory) 或插件市场中的官方发布。
+需要官方版本时，请改用上游 [leafliber/astrbot_plugin_iris_brain](https://github.com/leafliber/astrbot_plugin_iris_brain) 或插件市场中的官方发布。
 
 插件会自动安装以下核心依赖：
 
@@ -438,7 +438,7 @@ python -m pytest -q
 
 ## 贡献与反馈
 
-- **上游通用问题**（插件本身的记忆、主动回复、人格迭代行为）：请提到上游仓库 <https://github.com/leafliber/astrbot_plugin_iris_memory/issues>，由原作者处理；
+- **上游通用问题**（插件本身的记忆、主动回复、人格迭代行为）：请提到上游仓库 <https://github.com/leafliber/astrbot_plugin_iris_brain/issues>，由原作者处理；
 - **二改相关问题**（统一上下文预算、图片上下文与长期记忆、Telegram 适配器、错误友好化严格匹配等）：提到本仓库 Issue。
 
 请在问题描述中附上 AstrBot 版本、插件版本（`1.00`）、关键配置和脱敏后的日志。
@@ -447,7 +447,7 @@ python -m pytest -q
 
 本项目采用 **AGPL-3.0** 许可证。
 
-本仓库是 [leafliber/astrbot_plugin_iris_memory](https://github.com/leafliber/astrbot_plugin_iris_memory) 的二改分支：
+本仓库是 [leafliber/astrbot_plugin_iris_brain](https://github.com/leafliber/astrbot_plugin_iris_brain) 的二改分支：
 
 - **原始代码版权归原作者 Leafiber 所有**，本仓库保留其署名、版权声明与 AGPL-3.0 许可，不作任何形式的闭源或再许可；
 - 本仓库新增/修改的部分（见 [FORK.md](./FORK.md) 功能清单）同样以 AGPL-3.0 发布；
