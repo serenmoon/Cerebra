@@ -149,12 +149,15 @@ Cerebra 的做法是**分层**：
 
 ## 安装
 
-本仓库是二改版本，**不在 AstrBot 插件市场的官方条目里**。安装方式二选一：
+**已上架 AstrBot 插件市场**：在 AstrBot 面板的插件市场搜索 **Cerebra**（标识符 `astrbot_plugin_cerebra`，作者 `serenmoon`），安装后按面板提示重载即可。
+
+也可以手动安装（二选一）：
 
 1. 在 AstrBot 面板的插件页添加仓库地址 `https://github.com/serenmoon/Cerebra`，安装后按面板提示重载；
 2. 或将本仓库克隆到 AstrBot 的 `data/plugins/` 目录下，然后重启 AstrBot。
 
-需要官方版本时，请改用上游 [leafliber/astrbot_plugin_iris_memory](https://github.com/leafliber/astrbot_plugin_iris_memory) 或插件市场中的官方发布。
+> 本仓库是 [leafliber/astrbot_plugin_iris_memory](https://github.com/leafliber/astrbot_plugin_iris_memory) 的二改版本，在插件市场以独立条目 **Cerebra** 发布（非上游官方条目）。
+> 需要上游原版时，请改用上游仓库或插件市场中的官方发布。
 
 插件会自动安装以下核心依赖：
 
@@ -436,7 +439,7 @@ python -m pytest -q
 - **上游通用问题**（插件本身的记忆、主动回复、人格迭代行为）：请提到上游仓库 <https://github.com/leafliber/astrbot_plugin_iris_memory/issues>，由原作者处理；
 - **二改相关问题**（统一上下文预算、图片上下文与长期记忆、Telegram 适配器、错误友好化严格匹配等）：提到本仓库 Issue。
 
-请在问题描述中附上 AstrBot 版本、插件版本（`1.00`）、关键配置和脱敏后的日志。
+请在问题描述中附上 AstrBot 版本、插件版本（见 `metadata.yaml`）、关键配置和脱敏后的日志。
 
 ## 许可证与版权
 
@@ -465,7 +468,7 @@ python -m pytest -q
 | 血统来源 | [leafliber/astrbot_plugin_iris_memory](https://github.com/leafliber/astrbot_plugin_iris_memory)，作者 **Leafiber**（代码来源，已不再同步） |
 | 插件标识符 | `astrbot_plugin_cerebra` —— 决定数据目录 `data/plugin_data/<name>/`，改名需同步迁移数据 |
 | 当前版本 | **`1.1.5`**（tiktoken 改为后台预热，不再阻塞初始化；标识符 `astrbot_plugin_cerebra`，数据需迁移） |
-| 版本规则 | 三段式 `X.YY.Z`：`X` 大版本，`YY` 功能更新，`Z` 缺陷修复；详见 [FORK.md](./FORK.md#五版本规则) |
+| 版本规则 | 严格 semver `X.Y.Z`：`X` 大版本，`Y` 功能更新，`Z` 缺陷修复（不得有前导零）；详见 [FORK.md](./FORK.md#五版本规则) |
 | 版权与许可 | 原始代码版权归原作者 **Leafiber** 所有；沿用 **AGPL-3.0**，本仓库自有部分同样以 AGPL-3.0 发布 |
 | 架构边界 | [CEREBRA.md](./CEREBRA.md)：能力归属、分层约束、推断与知识层的接入方式 |
 
