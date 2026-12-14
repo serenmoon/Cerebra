@@ -1,6 +1,6 @@
 name: astrbot_plugin_cerebra # 插件唯一识别名，以 astrbot_plugin_ 前缀开头（决定数据目录 data/plugin_data/<name>/，改名需同步迁移数据目录）
 display_name: Cerebra  # 面板与插件市场显示的名字
-desc: Cerebra — 以脑区为模型组织的智能陪伴插件，集分层记忆、情绪中枢、知识层、主动回复与人格自学习迭代于一体，并提供知识图谱、画像和 Dashboard 管理。
+desc: 面向 AstrBot 的智能陪伴插件。三层记忆（L1 会话缓冲 / L2 向量记忆 / L3 知识图谱）+ 用户与群画像，让机器人真正记住人；情绪中枢用双驱模型让好感随对话自然演化；主动回复由本地门控决定何时开口；人格自学习从真实交流中安全迭代 Persona。核心数据本地存储，模型调用前先过本地门控。
 version: "1.00.0" # 插件版本号（必须加引号，否则 YAML 会解析成浮点数，AstrBot 更新校验失败；规则见 FORK.md）
 author: Leafiber # 原作者
 repo: https://github.com/serenmoon/Cerebra # 插件的仓库地址（本仓库，已与上游独立）

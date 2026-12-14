@@ -1,6 +1,6 @@
 # 与上游项目的关系
 
-本仓库（`serenmoon/Cerebra`）源自 [Iris Memory](https://github.com/leafliber/astrbot_plugin_cerebra)
+本仓库（`serenmoon/Cerebra`）源自 [Iris Memory](https://github.com/leafliber/astrbot_plugin_iris_memory)
 （作者 **Leafiber**），但**已与上游脱离，独立演进**。
 
 本文件是两者关系的**唯一权威说明**。它替代了此前的「Fork 维护说明」——那份文档描述的是
@@ -23,7 +23,7 @@
 脱离不是因为上游不好，而是因为**定位变了**。
 
 上游的产品定位是「AstrBot 的一个记忆插件」。本仓库的定位是
-**「一套可独立运行的大脑：记忆 + 人格 + 推断」**（详见 [BRAIN.md](./BRAIN.md)）。
+**「一套可独立运行的大脑：记忆 + 人格 + 推断」**（详见 [CEREBRA.md](./CEREBRA.md)）。
 
 这个定位要求几件上游路线不会做的事：
 
@@ -61,7 +61,7 @@ git remote set-url --push legacy DISABLED   # 防止误推到存档仓库
 
 ## 四、与上游的差异化范围
 
-自有功能不在此重复罗列，见 **[BRAIN.md](./BRAIN.md)** 的能力矩阵，以及
+自有功能不在此重复罗列，见 **[CEREBRA.md](./CEREBRA.md)** 的能力矩阵，以及
 `tests/fork/test_fork_features.py` 中的守卫断言——**守卫测试是「哪些能力必须存在」的可执行清单**，
 比文档更权威。
 

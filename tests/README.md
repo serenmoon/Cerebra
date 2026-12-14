@@ -292,5 +292,5 @@ def test_isolation():
 ## 相关文档
 
 - [维护手册](../MAINTENANCE.md) — 命令、数据布局、排查表（**首选**）
-- [设计说明](../BRAIN.md)
+- [设计说明](../CEREBRA.md)
 - [与上游的关系](../FORK.md)

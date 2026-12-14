@@ -3,7 +3,7 @@
 > 面向**接手维护的人**和**接手维护的 AI**。
 > 目标：让你在 10 分钟内知道「改哪里、不能改什么、怎么验证、怎么发版」。
 
-本文件是操作性文档；**设计理由**在 [BRAIN.md](./BRAIN.md)，**与上游的关系**在 [FORK.md](./FORK.md)，
+本文件是操作性文档；**设计理由**在 [CEREBRA.md](./CEREBRA.md)，**与上游的关系**在 [FORK.md](./FORK.md)，
 **版本历史**在 [CHANGELOG.md](./CHANGELOG.md)。三者不重复，交叉引用。
 
 ---
@@ -38,7 +38,7 @@
 | 语言/许可 | Python 3.12（见 `.python-version`）/ AGPL-3.0 |
 | 代码规模 | `cerebra/` 约 62k 行、22 个子模块；另有 Vue 3 管理面板 |
 | 定位 | 「Cerebra」：记忆 + 人格 + 推断 + 知识 + 情绪 + 可观测性 |
-| 血统 | 源自 `leafliber/astrbot_plugin_cerebra`，作者 Leafiber，署名永久保留 |
+| 血统 | 源自 `leafliber/astrbot_plugin_iris_memory`，作者 Leafiber，署名永久保留 |
 
 一句话：**宿主 AstrBot 提供身体（IM 接入、账号、发送），本仓库提供认知。**
 
@@ -314,7 +314,7 @@ LLMManager → PersonaResolver → L1Buffer → Learning → PersonaEvolution
 ### 第 1 步：先定脑区
 
 回答「它属于哪个脑叶或深部结构」。答不出来说明边界没想清，**先别写**。
-判据在 [BRAIN.md §脑区映射](./BRAIN.md)。
+判据在 [CEREBRA.md §脑区映射](./CEREBRA.md)。
 
 ### 第 2 步：定目录
 
@@ -368,7 +368,7 @@ python -m pytest tests/ -q
 
 - `CHANGELOG.md` 加条目（`[Unreleased]` 或新版本段）；
 - 改版本号（见规则 5）；
-- 若影响架构判断 → 同步 `BRAIN.md`；若影响用户用法 → 同步 `README.md`。
+- 若影响架构判断 → 同步 `CEREBRA.md`；若影响用户用法 → 同步 `README.md`。
 
 ---
 
@@ -549,7 +549,7 @@ git tag -a v4.00.0 -m "..." && git push origin v4.00.0
 | --- | --- |
 | [README.md](./README.md) | 用户向：装什么、怎么配、有什么能力 |
 | **本文件** | 维护向：改哪里、不能改什么、怎么验证发布 |
-| [BRAIN.md](./BRAIN.md) | 设计向：为什么分层、脑区映射、各部分取舍理由 |
+| [CEREBRA.md](./CEREBRA.md) | 设计向：为什么分层、脑区映射、各部分取舍理由 |
 | [FORK.md](./FORK.md) | 血缘向：与上游的关系、版本规则、升级提示 |
 | [CHANGELOG.md](./CHANGELOG.md) | 历史向：每个版本改了什么、为什么 |
 | [tests/README.md](./tests/README.md) | 测试目录与模块的对应关系 |

@@ -1,63 +1,58 @@
-# Cerebra - 三合一智能陪伴
-> 面向 AstrBot 的轻量化三合一智能陪伴插件：记忆、主动回复、人格自学习迭代。
+# Cerebra
+
+> 面向 AstrBot 的智能陪伴插件：**让机器人真正记住人，并在合适的时机开口。**
 >
-> 面板与插件市场显示名为 **Cerebra**；插件标识符仍为 `astrbot_plugin_cerebra`，
-> 仓库仍为 `serenmoon/Cerebra`——标识符决定数据目录，改名会丢数据，因此刻意不动。
+> 三层记忆 + 用户与群画像 + 情绪演化 + 主动回复 + 人格自学习迭代，
+> 核心数据本地存储，模型调用前先过本地门控。
 
 [![AstrBot Plugin](https://img.shields.io/badge/AstrBot-Plugin-6f42c1)](https://github.com/AstrBotDevs/AstrBot)
 [![License](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](#许可证与版权)
-[![License](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](#许可证与版权)
-[![Derived](https://img.shields.io/badge/derived-leafliber%2Fastrbot__plugin__iris__memory-lightgrey)](https://github.com/leafliber/astrbot_plugin_cerebra)
-
-> **代码血缘来自上游，技术路线不再跟随上游。**
-> 本仓库源自 [leafliber/astrbot_plugin_cerebra](https://github.com/leafliber/astrbot_plugin_cerebra)
-> （作者 **Leafiber**），自 `1.0.0` 起**与上游脱离、独立演进**。
-> 原始代码版权归原作者所有，本仓库永久保留其署名与 AGPL-3.0 许可。
-
-## 关于本仓库
-
-**定位：一套可独立运行的 Cerebra —— 记忆 + 人格 + 推断 + 知识。**
-详见 [BRAIN.md](./BRAIN.md)。
-
-| 项目 | 说明 |
-| --- | --- |
-| 本仓库 | [serenmoon/Cerebra](https://github.com/serenmoon/Cerebra)，**独立演进**，非官方、非上游维护 |
-| 血统来源 | [leafliber/astrbot_plugin_cerebra](https://github.com/leafliber/astrbot_plugin_cerebra)，作者 **Leafiber**（代码来源，已不再同步） |
-| 当前版本 | **`1.00.0`**（独立仓库重启；标识符改为 `astrbot_plugin_cerebra`，数据需迁移） |
-| 版本规则 | 三段式 `X.YY.Z`：`X` 大版本，`YY` 功能更新，`Z` 缺陷修复；详见 [FORK.md](./FORK.md#五版本规则) |
-| 版权与许可 | 原始代码版权归原作者 **Leafiber** 所有；沿用 **AGPL-3.0**，本仓库自有部分同样以 AGPL-3.0 发布 |
-| 与上游的关系 | **派生但已脱离**：保留血缘与署名，停止 rebase 同步，独立定义产品方向；详见 [FORK.md](./FORK.md) |
-| 架构边界 | [BRAIN.md](./BRAIN.md)：能力归属、分层约束、推断与知识层的接入方式 |
-
-**「独立演进」指技术路线独立，不改变许可证与署名义务。** 移除或替换上游署名、改用非 AGPL 兼容许可，均不符合本仓库约定。
-
-上游的通用实现（记忆、主动回复、人格迭代的能力与配置项）仍可作参考；但本仓库的行为与默认值以自己的文档为准，**遇到差异以本仓库为准**。
-
-### 本仓库相对上游的改动（摘要）
-
-| 类别 | 内容 |
-| --- | --- |
-| 上下文 | 统一 token 预算（`token_budget_max_tokens` 约束当前输入与 L1/L2/画像/L3/学习），相邻重复回复去重，摘要前清理未解析的图片占位符 |
-| 图片 | 本轮图片描述注入、图片描述写入 L2 长期记忆（按会话隔离、精确去重、TTL）、`get_recent_images` 工具、占位符缺失时的缓存回填 |
-| 平台 | Telegram 专用适配器：图片下载与解析、引用消息还原、`message_id`，替代原先的通用降级 |
-| 稳定性 | 错误友好化严格判定，不再把含 API/错误字样的正常回复替换成友好提示；拦截时记录原始错误 |
-
-完整清单、守卫断言与实现位置见 [FORK.md](./FORK.md)；本仓库向上游提交的问题见 [Issue #50–#56](https://github.com/leafliber/astrbot_plugin_cerebra/issues)。
 
 ---
 
 Cerebra 用一个插件完成三件彼此关联的事：让机器人长期记住用户和群聊、在合适的时机自然参与对话，并从真实交流中安全地迭代指定 Persona。所有核心数据默认落在本地，昂贵模型调用前都有本地门控、增量判断或批处理。
 
+**一句话**：它不是「接个大模型陪聊」，而是给机器人装一套**认知架构**——记住什么、忘掉什么、什么时候说话、性格怎么变，都由可观察、可回滚的机制决定。
+
+## 它解决什么问题
+
+大多数聊天机器人的「记忆」是把最近几条消息塞回上下文。一旦对话变长、跨天、换群，它就重新变成陌生人。
+
+Cerebra 的做法是**分层**：
+
+| 层 | 存什么 | 类比 |
+| --- | --- | --- |
+| **L1** 会话缓冲 | 最近的原始对话 | 工作记忆 |
+| **L2** 长期记忆 | 向量化的事实与事件，按会话隔离 | 情景记忆 |
+| **L3** 知识图谱 | 实体与关系（谁、在哪、什么关系） | 语义记忆 |
+| **画像** | 用户/群的稳定特征与偏好 | 对人的认知 |
+| **情绪** | 好感与敌意的实时状态 | 情绪状态 |
+
+每层有独立的容量、衰减与注入预算。超量的 L1 会被总结成 L2，长期不用的 L2 会被梦境任务归档——**记忆会自然遗忘，而不是无限堆积**。
+
 ## 核心能力
 
 | 能力 | 作用 | 轻量化设计 |
 | --- | --- | --- |
-| 记忆 | L1 会话缓冲、L2 向量记忆、L3 知识图谱、用户/群画像 | FAISS + SQLite；分层注入预算；梦境任务增量加工 |
-| 情绪 | 双驱模型（力比多/攻击性）：好感、亲近、敌意随对话演化 | 潜意识分析每轮一次轻量调用；二次曲线自动衰减回基线 |
-| 主动回复 | 跟话、跟进、主动发起、被动观察 | SignalGate 本地零 LLM 门控；单次统一决策；冷却与退避 |
-| 人格自学习迭代 | 从指定群和用户的真实表达中迭代具名 Persona | 脱敏采样；分析/生成/审查分离；审批、冲突保护与非破坏性回滚 |
+| **记忆** | L1 会话缓冲、L2 向量记忆、L3 知识图谱、用户/群画像 | FAISS + SQLite；分层注入预算；梦境任务增量加工 |
+| **情绪** | 双驱模型（力比多/攻击性）：好感、亲近、敌意随对话演化 | 潜意识分析每轮一次轻量调用；二次曲线自动衰减回基线 |
+| **主动回复** | 跟话、跟进、主动发起、被动观察 | SignalGate 本地零 LLM 门控；单次统一决策；冷却与退避 |
+| **人格自学习** | 从指定群和用户的真实表达中迭代具名 Persona | 脱敏采样；分析/生成/审查分离；审批、冲突保护与非破坏性回滚 |
 
-辅助能力包括图片理解、表达模式学习、错误消息友好化、Markdown 清理、数据备份以及 AstrBot Dashboard 管理页面。
+辅助能力包括图片理解、表达模式学习、错误消息友好化、Markdown 清理、数据备份，以及 AstrBot Dashboard 管理页面。
+
+## 30 秒了解它长什么样
+
+装好后你会在 AstrBot 面板里看到「**Cerebra**」页面：
+
+- **仪表盘**：L1/L2/L3 实时规模、Token 消耗明细、组件健康
+- **L2 记忆**：搜索、编辑、删除、归档某条记忆
+- **L3 图谱**：可视化实体关系网络
+- **画像管理**：看机器人「眼里的你」是什么样
+- **Cerebra 状态**：情绪中枢、知识层健康、推断后端
+- **隐藏参数**：不常改但影响大的配置
+
+所有页面都挂 AstrBot Dashboard 鉴权，不需要另开端口。
 
 ## 它像一颗大脑（Cerebra 之名即「脑」）
 
@@ -101,7 +96,7 @@ Cerebra 用一个插件完成三件彼此关联的事：让机器人长期记住
 | **下丘脑** | 让情绪随时间平复、夜间保持安静、控制调用频率 | 生气不会一直气；深夜不打扰；不会失控刷模型 |
 
 > **顶叶（身体意识/空间感）暂未实现**——聊天场景没有躯体输入，强行模拟只会是假象，
-> 因此明确留白而非硬造。详见 [BRAIN.md](./BRAIN.md)。
+> 因此明确留白而非硬造。详见 [CEREBRA.md](./CEREBRA.md)。
 
 ### 为什么这样拆
 
@@ -159,7 +154,7 @@ Cerebra 用一个插件完成三件彼此关联的事：让机器人长期记住
 1. 在 AstrBot 面板的插件页添加仓库地址 `https://github.com/serenmoon/Cerebra`，安装后按面板提示重载；
 2. 或将本仓库克隆到 AstrBot 的 `data/plugins/` 目录下，然后重启 AstrBot。
 
-需要官方版本时，请改用上游 [leafliber/astrbot_plugin_cerebra](https://github.com/leafliber/astrbot_plugin_cerebra) 或插件市场中的官方发布。
+需要官方版本时，请改用上游 [leafliber/astrbot_plugin_iris_memory](https://github.com/leafliber/astrbot_plugin_iris_memory) 或插件市场中的官方发布。
 
 插件会自动安装以下核心依赖：
 
@@ -427,7 +422,7 @@ python -m pytest -q
 ## 文档
 
 - [**维护手册**](./MAINTENANCE.md) —— 改哪里、哪些不能改、怎么验证与发布（人 / AI 通用，建议先读）
-- [设计说明（脑区映射与取舍理由）](./BRAIN.md)
+- [设计说明（脑区映射与取舍理由）](./CEREBRA.md)
 - [Fork 维护说明（版本规则、与上游的关系）](./FORK.md)
 - [更新日志](./CHANGELOG.md)
 - [Web 前端开发说明](./cerebra/web/README.md)
@@ -438,7 +433,7 @@ python -m pytest -q
 
 ## 贡献与反馈
 
-- **上游通用问题**（插件本身的记忆、主动回复、人格迭代行为）：请提到上游仓库 <https://github.com/leafliber/astrbot_plugin_cerebra/issues>，由原作者处理；
+- **上游通用问题**（插件本身的记忆、主动回复、人格迭代行为）：请提到上游仓库 <https://github.com/leafliber/astrbot_plugin_iris_memory/issues>，由原作者处理；
 - **二改相关问题**（统一上下文预算、图片上下文与长期记忆、Telegram 适配器、错误友好化严格匹配等）：提到本仓库 Issue。
 
 请在问题描述中附上 AstrBot 版本、插件版本（`1.00`）、关键配置和脱敏后的日志。
@@ -447,10 +442,46 @@ python -m pytest -q
 
 本项目采用 **AGPL-3.0** 许可证。
 
-本仓库是 [leafliber/astrbot_plugin_cerebra](https://github.com/leafliber/astrbot_plugin_cerebra) 的二改分支：
+本仓库是 [leafliber/astrbot_plugin_iris_memory](https://github.com/leafliber/astrbot_plugin_iris_memory) 的二改分支：
 
 - **原始代码版权归原作者 Leafiber 所有**，本仓库保留其署名、版权声明与 AGPL-3.0 许可，不作任何形式的闭源或再许可；
 - 本仓库新增/修改的部分（见 [FORK.md](./FORK.md) 功能清单）同样以 AGPL-3.0 发布；
 - 本仓库对上游问题仅以 Issue / 建议形式反馈，不代替原作者对上游项目负责；上游的版本、发布与支持以其原仓库为准。
 
 若你只需要官方版本，请直接使用上游仓库或 AstrBot 插件市场中的官方发布。
+
+---
+
+## 关于本仓库
+
+> 以下是与上游的血统关系说明。**产品本身见上文**，这里只交代来源与边界。
+
+**代码血缘来自上游，技术路线不再跟随上游。** 自 `1.0.0` 起与上游脱离、独立演进，
+保留血缘与 AGPL-3.0 署名义务，但不再 rebase 同步。
+
+| 项目 | 说明 |
+| --- | --- |
+| 本仓库 | [serenmoon/Cerebra](https://github.com/serenmoon/Cerebra)，**独立演进**，非官方、非上游维护 |
+| 血统来源 | [leafliber/astrbot_plugin_iris_memory](https://github.com/leafliber/astrbot_plugin_iris_memory)，作者 **Leafiber**（代码来源，已不再同步） |
+| 插件标识符 | `astrbot_plugin_cerebra` —— 决定数据目录 `data/plugin_data/<name>/`，改名需同步迁移数据 |
+| 当前版本 | **`1.00.0`**（独立仓库重启；标识符与包名统一为 cerebra，数据需迁移） |
+| 版本规则 | 三段式 `X.YY.Z`：`X` 大版本，`YY` 功能更新，`Z` 缺陷修复；详见 [FORK.md](./FORK.md#五版本规则) |
+| 版权与许可 | 原始代码版权归原作者 **Leafiber** 所有；沿用 **AGPL-3.0**，本仓库自有部分同样以 AGPL-3.0 发布 |
+| 架构边界 | [CEREBRA.md](./CEREBRA.md)：能力归属、分层约束、推断与知识层的接入方式 |
+
+**「独立演进」指技术路线独立，不改变许可证与署名义务。** 移除或替换上游署名、改用非 AGPL 兼容许可，均不符合本仓库约定。
+
+上游的通用实现（记忆、主动回复、人格迭代的能力与配置项）仍可作参考；但本仓库的行为与默认值以自己的文档为准，**遇到差异以本仓库为准**。
+
+### 本仓库相对上游的改动（摘要）
+
+| 类别 | 内容 |
+| --- | --- |
+| 上下文 | 统一 token 预算（`token_budget_max_tokens` 约束当前输入与 L1/L2/画像/L3/学习），相邻重复回复去重，摘要前清理未解析的图片占位符 |
+| 图片 | 本轮图片描述注入、图片描述写入 L2 长期记忆（按会话隔离、精确去重、TTL）、`get_recent_images` 工具、占位符缺失时的缓存回填 |
+| 平台 | Telegram 专用适配器：图片下载与解析、引用消息还原、`message_id`，替代原先的通用降级 |
+| 情绪 | 双驱模型（力比多/攻击性）移植自 `middcom/astrbot_plugin_affection`，收归情绪中枢统一维护好感度 |
+| UI | 面板改用 Material Design 3 标准角色体系（色值经官方 spec 核验） |
+| 稳定性 | 错误友好化严格判定，不再把含 API/错误字样的正常回复替换成友好提示；拦截时记录原始错误 |
+
+完整清单、守卫断言与实现位置见 [FORK.md](./FORK.md)。
