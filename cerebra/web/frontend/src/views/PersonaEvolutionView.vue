@@ -657,7 +657,14 @@ const editModes = [
 const activeJobs = computed(() => jobs.value.filter(job => job.status === 'active').length)
 const pendingCandidates = computed(() => revisions.value.filter(rev => rev.status === 'candidate').length)
 const iterablePersonas = computed(() => personas.value.filter(p => p.iterable && (!p.has_job || p.persona_id === form.persona_id)))
-const sampleGroupIds = computed(() => (sampleStats.value?.by_group || []).map(row => row.group_id).filter(Boolean) as string[])
+// 「学习来源群 ID」只列真正的群：private:<umo> 是私聊会话键（不是群），
+// 已由「包含私聊语料」开关统一纳入（后端 include_private 时
+// OR group_id LIKE 'private:%'），列在这里既误导又必然触发校验失败。
+const sampleGroupIds = computed(() =>
+  (sampleStats.value?.by_group || [])
+    .map(row => row.group_id)
+    .filter((id): id is string => typeof id === 'string' && id.length > 0 && !id.startsWith('private:')),
+)
 const sampleUserIds = computed(() => (sampleStats.value?.by_user || []).map(row => row.user_id).filter(Boolean) as string[])
 const jobFormValid = computed(() => {
   const personaValid = Boolean(editingJobId.value || form.persona_id?.trim())

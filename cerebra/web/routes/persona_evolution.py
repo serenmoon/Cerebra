@@ -34,6 +34,11 @@ from ...persona_evolution.models import (
     EvolutionJob,
     RevisionStatus,
 )
+from ...persona_evolution.storage import (
+    MAX_SCOPE_ID_LEN,
+    MAX_SCOPE_ITEMS,
+    validate_scope_ids,
+)
 
 logger = get_logger("web.persona_evolution")
 
@@ -44,12 +49,13 @@ DEBUG_MODE = os.environ.get("IRIS_DEBUG", "").lower() in ("true", "1", "yes")
 # 不可直接迭代的内置 Persona（§2.1，需先克隆为具名 Persona）
 DEFAULT_PERSONA_ID = "default"
 
-# 字段长度上限
+# 字段长度上限（scope id 的边界与导入共用 storage 里的同一常量：
+# 私聊语料以 private:<umo> 存盘，webchat 的 umo 可达 77 字符，旧上限 64 会误拒）
 _MAX_NAME_LEN = 64
 _MAX_ID_LEN = 128
 _MAX_GOAL_LEN = 500
-_MAX_SCOPE_ITEMS = 100
-_MAX_SCOPE_ID_LEN = 64
+_MAX_SCOPE_ITEMS = MAX_SCOPE_ITEMS
+_MAX_SCOPE_ID_LEN = MAX_SCOPE_ID_LEN
 _MAX_FRAGMENTS = 20
 _MAX_FRAGMENT_LEN = 200
 _MAX_REASON_LEN = 500
@@ -263,9 +269,13 @@ def _validate_edit_fields(data: Dict[str, Any]) -> Dict[str, Any]:
         fields["goal_preset_id"] = preset
         fields["custom_goal"] = goal
     if "source_group_ids" in data:
-        fields["source_group_ids"] = _str_list(data.get("source_group_ids"), "source_group_ids")
+        fields["source_group_ids"] = validate_scope_ids(
+            data.get("source_group_ids"), "source_group_ids"
+        )
     if "source_user_ids" in data:
-        fields["source_user_ids"] = _str_list(data.get("source_user_ids"), "source_user_ids")
+        fields["source_user_ids"] = validate_scope_ids(
+            data.get("source_user_ids"), "source_user_ids"
+        )
     if "include_private" in data:
         value = data.get("include_private")
         if not isinstance(value, bool):

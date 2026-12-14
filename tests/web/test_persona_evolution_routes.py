@@ -730,3 +730,173 @@ class TestUnavailable:
             resp = await getattr(client, method)(path, **kwargs)
             assert resp.status_code == 503, path
             assert (await resp.get_json())["success"] is False
+
+
+# ======================================================================
+# scope id（source_group_ids / source_user_ids）边界
+#
+# 2026-12-15：webchat 私聊会话键
+#   private:webchat:FriendMessage:webchat:柠夏|<uuid> = 77 字符
+# 旧上限 _MAX_SCOPE_ID_LEN=64 会把插件自己采集、并在下拉里提供的 id 拒掉，
+# 导致「人格自迭代 → 编辑任务」保存 400。上限已提到 256。
+# ======================================================================
+
+WEBCHAT_PRIVATE_ID = (
+    "private:webchat:FriendMessage:webchat:柠夏|"
+    "f8cc1509-1fcf-45ac-b84a-7a3cffd08606"
+)
+TELEGRAM_PRIVATE_ID = "private:telegram:FriendMessage:8495766039"
+
+
+class TestScopeIdValidation:
+    @pytest.mark.asyncio
+    async def test_webchat_private_id_saves_and_roundtrips(self, web_env):
+        assert len(WEBCHAT_PRIVATE_ID) == 77
+        web_env.pm.add_persona("p1", BASE)
+        client = web_env.app.test_client()
+
+        resp = await client.post(
+            f"{PREFIX}/jobs",
+            json={"persona_id": "p1", "source_group_ids": [WEBCHAT_PRIVATE_ID]},
+        )
+        assert resp.status_code == 200, await resp.get_json()
+        job = (await resp.get_json())["job"]
+        assert job["source_group_ids"] == [WEBCHAT_PRIVATE_ID]
+
+        # 重新读取逐字节一致
+        resp = await client.get(f"{PREFIX}/jobs/{job['id']}")
+        assert (await resp.get_json())["job"]["source_group_ids"] == [
+            WEBCHAT_PRIVATE_ID
+        ]
+
+        # 再次编辑仍可保存（多平台混存）
+        resp = await client.put(
+            f"{PREFIX}/jobs/{job['id']}",
+            json={
+                "source_group_ids": [
+                    WEBCHAT_PRIVATE_ID,
+                    TELEGRAM_PRIVATE_ID,
+                    "987654321",
+                ]
+            },
+        )
+        assert resp.status_code == 200, await resp.get_json()
+        assert (await resp.get_json())["job"]["source_group_ids"] == [
+            WEBCHAT_PRIVATE_ID,
+            TELEGRAM_PRIVATE_ID,
+            "987654321",
+        ]
+
+    @pytest.mark.asyncio
+    async def test_scope_id_length_boundary(self, web_env):
+        web_env.pm.add_persona("p1", BASE)
+        client = web_env.app.test_client()
+        resp = await client.post(f"{PREFIX}/jobs", json={"persona_id": "p1"})
+        job_id = (await resp.get_json())["job"]["id"]
+
+        for length in (64, 65, 256):
+            resp = await client.put(
+                f"{PREFIX}/jobs/{job_id}",
+                json={"source_group_ids": ["x" * length]},
+            )
+            assert resp.status_code == 200, length
+
+        resp = await client.put(
+            f"{PREFIX}/jobs/{job_id}",
+            json={"source_group_ids": ["x" * 257]},
+        )
+        assert resp.status_code == 400
+        assert "超长元素" in (await resp.get_json())["error"]
+
+        # source_user_ids 同样受保护
+        resp = await client.put(
+            f"{PREFIX}/jobs/{job_id}", json={"source_user_ids": ["u" * 256]}
+        )
+        assert resp.status_code == 200
+        resp = await client.put(
+            f"{PREFIX}/jobs/{job_id}", json={"source_user_ids": ["u" * 257]}
+        )
+        assert resp.status_code == 400
+
+    @pytest.mark.asyncio
+    async def test_scope_id_still_rejects_bad_values(self, web_env):
+        web_env.pm.add_persona("p1", BASE)
+        client = web_env.app.test_client()
+        resp = await client.post(f"{PREFIX}/jobs", json={"persona_id": "p1"})
+        job_id = (await resp.get_json())["job"]["id"]
+
+        for bad in ([""], ["   "], [123], "g1"):
+            resp = await client.put(
+                f"{PREFIX}/jobs/{job_id}", json={"source_group_ids": bad}
+            )
+            assert resp.status_code == 400, bad
+
+        resp = await client.put(
+            f"{PREFIX}/jobs/{job_id}",
+            json={"source_group_ids": ["g"] * 101},
+        )
+        assert resp.status_code == 400
+
+
+class TestImportScopeIdValidation:
+    @pytest.mark.asyncio
+    async def test_import_accepts_77_char_webchat_id(self, web_env):
+        client = web_env.app.test_client()
+        payload = {
+            "data": {
+                "version": PE_EXPORT_VERSION,
+                "jobs": [
+                    {
+                        "persona_id": "p1",
+                        "name": "webchat",
+                        "source_group_ids": [WEBCHAT_PRIVATE_ID],
+                    }
+                ],
+            }
+        }
+        resp = await client.post(f"{PREFIX}/import", json=payload)
+        assert resp.status_code == 200
+        stats = (await resp.get_json())["stats"]
+        assert stats["imported_jobs"] == 1
+        assert stats["error_count"] == 0
+        job = web_env.storage.get_job_by_persona("p1")
+        assert job is not None and job.source_group_ids == [WEBCHAT_PRIVATE_ID]
+
+    @pytest.mark.asyncio
+    async def test_import_rejects_overlong_scope_id(self, web_env):
+        client = web_env.app.test_client()
+        payload = {
+            "data": {
+                "version": PE_EXPORT_VERSION,
+                "jobs": [
+                    {
+                        "persona_id": "p1",
+                        "name": "bad",
+                        "source_group_ids": ["x" * 257],
+                    }
+                ],
+            }
+        }
+        resp = await client.post(f"{PREFIX}/import", json=payload)
+        assert resp.status_code == 200
+        stats = (await resp.get_json())["stats"]
+        assert stats["imported_jobs"] == 0
+        assert stats["error_count"] == 1
+        assert web_env.storage.get_job_by_persona("p1") is None
+
+    @pytest.mark.asyncio
+    async def test_import_rejects_empty_scope_id(self, web_env):
+        client = web_env.app.test_client()
+        payload = {
+            "data": {
+                "version": PE_EXPORT_VERSION,
+                "jobs": [
+                    {"persona_id": "p1", "name": "empty", "source_group_ids": [""]}
+                ],
+            }
+        }
+        resp = await client.post(f"{PREFIX}/import", json=payload)
+        assert resp.status_code == 200
+        stats = (await resp.get_json())["stats"]
+        assert stats["imported_jobs"] == 0
+        assert stats["error_count"] == 1

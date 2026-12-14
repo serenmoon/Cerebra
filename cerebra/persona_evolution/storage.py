@@ -45,6 +45,39 @@ SCHEMA_VERSION = 4
 # 组件级导出格式版本（文档 §19，与全量备份 1.1 对齐）
 PE_EXPORT_VERSION = "1.2"
 
+# 语料来源过滤（scope id）的边界：/jobs 路由与导入共用同一口径。
+# 注意：私聊语料以 ``private:<umo>`` 存在 style_samples.group_id 中，
+# webchat 的 umo 可达 77 字符——旧上限 64 会把插件自己生成的 id 拒掉
+# （编辑「人格自迭代」任务保存 400，2026-12-15）。
+MAX_SCOPE_ITEMS = 100
+MAX_SCOPE_ID_LEN = 256
+
+
+def validate_scope_ids(value: Any, field: str) -> List[str]:
+    """校验并规范化 source_group_ids / source_user_ids。
+
+    /jobs 的创建/更新路由与 ``import_from_data`` 共用同一口径，
+    避免导入绕过校验、写入之后无法再通过 UI 保存的任务。
+    空值/超长/非字符串/非数组/条数过多 均抛 ValueError。
+    """
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise ValueError(f"{field} 必须是数组")
+    if len(value) > MAX_SCOPE_ITEMS:
+        raise ValueError(f"{field} 条目过多（最大 {MAX_SCOPE_ITEMS} 条）")
+    result: List[str] = []
+    for item in value:
+        if not isinstance(item, str):
+            raise ValueError(f"{field} 元素必须是字符串")
+        item = item.strip()
+        if not item or len(item) > MAX_SCOPE_ID_LEN:
+            raise ValueError(
+                f"{field} 含空值或超长元素（最大 {MAX_SCOPE_ID_LEN} 字符）"
+            )
+        result.append(item)
+    return result
+
 # update_job 允许修改的字段白名单，防止 SQL 拼接注入
 _JOB_UPDATABLE_FIELDS = (
     "name",
@@ -1271,8 +1304,12 @@ class PersonaEvolutionStorage:
                         name=str(jd.get("name") or ""),
                         goal_preset_id=str(jd.get("goal_preset_id") or "natural"),
                         custom_goal=str(jd.get("custom_goal") or ""),
-                        source_group_ids=list(jd.get("source_group_ids") or []),
-                        source_user_ids=list(jd.get("source_user_ids") or []),
+                        source_group_ids=validate_scope_ids(
+                            jd.get("source_group_ids"), "source_group_ids"
+                        ),
+                        source_user_ids=validate_scope_ids(
+                            jd.get("source_user_ids"), "source_user_ids"
+                        ),
                         include_private=bool(jd.get("include_private", False)),
                         edit_mode=str(jd.get("edit_mode") or EditMode.MANAGED_BLOCK.value),
                         approval_mode=str(

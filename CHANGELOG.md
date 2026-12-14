@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 （暂无）
 
+## [1.1.6] - 2026-12-15
+
+**修复「人格自迭代 → 编辑迭代任务」保存报 `source_group_ids 含空值或超长元素（最大 64 字符）`。**
+
+### 问题
+
+webchat 私聊会话键 `private:webchat:FriendMessage:webchat:柠夏|<uuid>` 长 **77 字符**，
+而路由校验 `_MAX_SCOPE_ID_LEN = 64`。该值是插件自身采集（`collector._private_session_key`）
+并出现在「学习来源群 ID」下拉（`sample_stats.by_group`）里的 → 选了就永远保存不了（HTTP 400）。
+
+### 修复
+
+- **上限 64 → 256**：`MAX_SCOPE_ID_LEN` / `MAX_SCOPE_ITEMS` / `validate_scope_ids()`
+  移到 `persona_evolution/storage.py`，路由与导入共用同一口径
+- **前端「学习来源群 ID」过滤 `private:` 前缀**：私聊会话键不是群，已由
+  「包含私聊语料」开关统一纳入（`include_private` 时 `OR group_id LIKE 'private:%'`）；
+  不截断、不改 `private:<umo>` 落盘格式、不迁移存量数据
+- **导入路径补校验**：`import_from_data` 的 `source_group_ids` / `source_user_ids`
+  走 `validate_scope_ids`（此前直接 `list(...)` 绕过校验）
+- 新增 6 项回归测试；前端 chunk 重新构建
+
+### Verified
+
+- `tests/web/test_persona_evolution_routes.py` **123 passed**（含 6 项新增：
+  77 字符 webchat id 保存 + 往返、边界 64/65/256/257、空值/非字符串/超 100 条仍 400、
+  导入 77 字符接受、257/空串被拒且 error_count=1）
+- 前端 `vue-tsc` + `vite build` 通过；`vitest` 12 passed；
+  新 chunk `PersonaEvolutionView-HvrSl0JY.js` 已产出（含 `startsWith("private:")` 过滤）
+- 全量测试两轮：2179 passed / 17 failed 与 2178 passed / 18 failed（失败集合与基线一致，零新增回归；1 项既存 flaky）
+- 守卫 **61/61**
+
 ## [1.1.5] - 2026-12-15
 
 **修复插件市场审核指出的 tiktoken 同步下载阻塞问题。**
