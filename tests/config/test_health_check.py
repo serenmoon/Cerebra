@@ -187,6 +187,30 @@ class TestEmotionKbChildren:
 # ----------------------------------------------------------------------
 
 
+class TestContextTakeoverCost:
+    """开启清空内置历史时，必须提示缓存代价（审核关注点）。"""
+
+    def test_info_when_takeover_enabled(self):
+        cfg = _cfg(
+            **{
+                "context_control.enable_conversation_cleanup": True,
+                "l1_buffer.enable": True,
+            }
+        )
+        result = check_config(cfg)
+        assert "context_takeover_cache_cost" in _ids(result)
+        finding = next(
+            f for f in result["findings"] if f["rule_id"] == "context_takeover_cache_cost"
+        )
+        assert finding["severity"] == SEVERITY_INFO
+        # info 不阻断 ok
+        assert result["ok"] is True
+
+    def test_no_info_when_takeover_disabled(self):
+        cfg = _cfg(**{"context_control.enable_conversation_cleanup": False})
+        assert "context_takeover_cache_cost" not in _ids(check_config(cfg))
+
+
 class TestPrivateWhitelist:
     def test_hit_when_enabled_but_empty(self):
         cfg = _cfg(

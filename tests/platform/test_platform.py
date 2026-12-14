@@ -297,7 +297,13 @@ class TestGetAdapter:
             def emit(self, record):
                 records.append(record)
 
-        base_logger = factory.logger.logger
+        # 新日志实现不再暴露 .logger.logger（那会诱使用户再用 LoggerAdapter 包一层，
+        # 破坏 astrbot.api.logger 的栈帧解析）。这里直接挂到本插件日志器上。
+        import astrbot.api as _api
+
+        base_logger = _api._resolve_caller_logger(
+            "data.plugins.astrbot_plugin_cerebra.cerebra.platform.factory"
+        )
         handler = Capture(level=logging.DEBUG)
         previous_level = base_logger.level
         base_logger.addHandler(handler)

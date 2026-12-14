@@ -1018,6 +1018,46 @@ def test_config_health_check_exists_and_covers_key_conflicts():
     )
 
 
+def test_logger_uses_official_astrbot_api():
+    """日志必须走 ``astrbot.api.logger``，且不得用 LoggerAdapter 包装。
+
+    这是插件市场审核的硬性要求。更要紧的是第二点——实测用
+    ``logging.LoggerAdapter`` 包一层后，代理的 ``sys._getframe(1)``
+    会落在 ``logging`` 模块内部，无法识别调用方插件，
+    日志永远落到全局 ``astrbot`` logger，「按插件独立设置日志级别」失效。
+
+    实测对照：
+        直接调用代理      -> frame(1) module=<调用方>
+        经 LoggerAdapter -> frame(1) module=logging
+    """
+    body = _read("cerebra/core/logger.py")
+
+    assert "from astrbot.api import logger" in body, (
+        "logger.py 没有引用 astrbot.api.logger"
+    )
+
+    # 跳过注释与文档字符串后检查代码（文档里会提到这些写法做对比说明）
+    code_lines = []
+    in_docstring = False
+    for line in body.splitlines():
+        stripped = line.strip()
+        if stripped.count('"""') % 2 == 1:
+            in_docstring = not in_docstring
+            continue
+        if in_docstring or stripped.startswith("#"):
+            continue
+        code_lines.append(line)
+    code = "\n".join(code_lines)
+
+    assert "logging.getLogger" not in code, (
+        "logger.py 使用了 logging.getLogger，绕过了 AstrBot 日志系统"
+    )
+    assert "LoggerAdapter" not in code, (
+        "logger.py 使用了 logging.LoggerAdapter——它会破坏 astrbot.api.logger "
+        "的栈帧解析，导致日志落到全局 logger"
+    )
+
+
 def test_config_health_check_rule_ids_are_stable():
     """规则 ID 必须稳定：前端按 rule_id 去重、日志按它检索。
 

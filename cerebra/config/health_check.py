@@ -100,7 +100,7 @@ def _as_bool(value: Any, default: bool = False) -> bool:
 
 def _rule_context_takeover_vs_l1(config: Any) -> Optional[Finding]:
     """上下文接管 与 L1 缓冲：至少开一个，否则模型看不到任何历史。"""
-    takeover = _as_bool(_get(config, "context_control.enable_conversation_cleanup"), True)
+    takeover = _as_bool(_get(config, "context_control.enable_conversation_cleanup"), False)
     l1 = _as_bool(_get(config, "l1_buffer.enable"), True)
 
     if takeover and not l1:
@@ -109,7 +109,7 @@ def _rule_context_takeover_vs_l1(config: Any) -> Optional[Finding]:
             severity=SEVERITY_ERROR,
             title="上下文接管开着，但 L1 缓冲关着 —— 模型将看不到任何对话历史",
             detail=(
-                "「启用上下文接管」会清空 AstrBot 内置的对话历史（req.contexts），"
+                "「清空内置对话历史」会清空 AstrBot 的 req.contexts，"
                 "本意是让上下文完全由插件的 L1/L2/L3 提供。但 L1 缓冲同时关闭时，"
                 "L2/L3 只提供检索到的长期片段，不提供最近对话，结果是模型连"
                 "「刚才说了什么」都不知道。"
@@ -120,10 +120,35 @@ def _rule_context_takeover_vs_l1(config: Any) -> Optional[Finding]:
             ],
             suggestion=(
                 "二选一：开启 L1 缓冲（推荐，保留最近对话），"
-                "或关闭上下文接管（改用 AstrBot 内置对话历史）。"
+                "或关闭「清空内置对话历史」（改用 AstrBot 内置对话历史）。"
             ),
         )
     return None
+
+
+def _rule_context_takeover_cost(config: Any) -> Optional[Finding]:
+    """开启清空内置历史时，提示缓存与成本代价。
+
+    这是插件市场审核关注的点：清空 req.contexts 会让宿主的 prompt 缓存
+    每轮失效，token 成本与延迟上升。功能本身合法，但用户应当知情。
+    """
+    if not _as_bool(_get(config, "context_control.enable_conversation_cleanup"), False):
+        return None
+    return Finding(
+        rule_id="context_takeover_cache_cost",
+        severity=SEVERITY_INFO,
+        title="已开启「清空内置对话历史」—— 上下文缓存每轮失效，成本会上升",
+        detail=(
+            "每次 LLM 请求前清空 req.contexts，模型看到的对话结构每轮都变，"
+            "宿主的 prompt 缓存无法命中，因此每轮都要重新计算完整 prompt。"
+            "表现为 token 消耗与首字延迟上升。功能本身可用，但需要知情。"
+        ),
+        keys=["context_control.enable_conversation_cleanup"],
+        suggestion=(
+            "若内置历史与插件记忆重复不明显，建议关闭此项（默认即关闭），"
+            "让两套上下文并存：内置历史提供最近对话，插件记忆提供长期资料。"
+        ),
+    )
 
 
 def _rule_pure_at_vs_host_setting(config: Any, host: Optional[Dict[str, Any]]) -> Optional[Finding]:
@@ -349,6 +374,7 @@ def check_config(
 
     for rule in (
         _rule_context_takeover_vs_l1,
+        _rule_context_takeover_cost,
         lambda c: _rule_pure_at_vs_host_setting(c, host_settings),
         _rule_image_parsing,
         _rule_private_whitelist,

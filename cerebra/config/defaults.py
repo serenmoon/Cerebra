@@ -106,7 +106,7 @@ class ScheduledTasksConfig:
 class ContextControlConfig:
     """上下文控制配置"""
 
-    enable_conversation_cleanup: bool = True
+    enable_conversation_cleanup: bool = False
 
 
 @dataclass

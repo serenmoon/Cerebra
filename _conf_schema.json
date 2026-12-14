@@ -492,13 +492,13 @@
   "context_control": {
     "type": "object",
     "description": "上下文接管",
-    "hint": "控制 AstrBot 内置对话历史的管理策略，确保上下文完全由本插件的 L1/L2/L3 记忆系统接管",
+    "hint": "控制 AstrBot 内置对话历史是否由本插件接管。默认保留内置历史（推荐）：由 L1/L2/L3 作为补充资料注入，不破坏宿主的上下文缓存。仅在确认要完全接管时才开启清空",
     "items": {
       "enable_conversation_cleanup": {
         "type": "bool",
-        "default": true,
-        "description": "启用上下文接管",
-        "hint": "开启后，每次 LLM 请求前自动清空 AstrBot 内置对话历史(req.contexts)，上下文完全由本插件的记忆系统提供。保留对话 ID 以兼容 AstrBot 主动回复功能。关闭后 AstrBot 将保留并使用内置对话历史"
+        "default": false,
+        "description": "清空内置对话历史（完全接管上下文）",
+        "hint": "默认关闭。开启后每次 LLM 请求前清空 AstrBot 内置对话历史（req.contexts），上下文完全由本插件的 L1/L2/L3 提供。注意：这会改变模型看到的对话结构，且使宿主的上下文缓存失效，每轮都要重新计算 prompt 缓存，token 成本与延迟都会上升。只有当内置历史与插件记忆明显重复、且你确认要完全接管时才开启。关闭时两套上下文并存：内置历史提供最近对话，插件记忆提供跨会话的长期资料"
       }
     }
   },

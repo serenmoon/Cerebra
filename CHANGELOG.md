@@ -7,6 +7,74 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 （暂无）
 
+## [1.01.1] - 2026-12-14
+
+**适配 AstrBot 插件市场审核：日志改用官方接口、默认不清空宿主上下文、作者改为维护者。**
+
+### 修复审核问题
+
+**1. 日志未走官方接口（审核不通过项）**
+
+原实现直接 `import logging` + `LogManager.get_plugin_logger()`。
+审核要求「日志必须且只能 `from astrbot.api import logger`」。
+
+改用官方接口时遇到一个坑：`astrbot.api.logger` 是**代理对象**，它用
+`sys._getframe(1)` 取调用方模块名来判断属于哪个插件。如果按常规做法用
+`logging.LoggerAdapter` 包一层加前缀，到达代理时的栈帧会变成 `logging`
+模块内部，代理识别不出插件，**日志永远落到全局 `astrbot` logger**，
+「按插件独立设置日志级别」的能力就没了。
+
+实测对照：
+
+```
+直接调用代理      -> frame(1) module=<调用方>     能识别
+经 LoggerAdapter -> frame(1) module=logging     丢失调用方
+```
+
+最终做法：不继承 `LoggerAdapter`，而是写一个薄包装类，方法内**直接调用
+官方代理**。这样栈帧落在本模块（`data.plugins.<name>.cerebra.core.logger`），
+代理能通过前缀匹配正确解析到本插件。
+
+实测验证：日志输出 `[cerebra:frametest] 帧测试`，模块名解析为
+`astrbot.plugin.astrbot_plugin_cerebra`，路由正确。
+
+**2. 默认清空宿主上下文（审核不通过项）**
+
+`context_control.enable_conversation_cleanup` 原默认 `true`，即每次 LLM
+请求前清空 `req.contexts`。审核指出这会严重修改模型上下文、破坏缓存命中率。
+
+改为**默认 `false`**：内置对话历史保留，L1/L2/L3 作为补充资料注入。
+开启时的缓存代价写入 hint 与配置体检的新规则 `context_takeover_cache_cost`。
+
+> 这个改动有实际代价：默认两套上下文并存，模型会同时看到内置历史
+> 和 L1 注入的历史文本，存在重复。但审核的关切是对的——静默清空
+> 宿主上下文的副作用更大（缓存失效、成本上升），且不该默认开启。
+> 需要完全接管的用户可显式打开。
+
+### 修改
+
+- `metadata.yaml` 的 `author` 从 `Leafiber`（原作者）改为 `serenmoon`
+  （当前维护者）。原作者署名在 README、FORK.md 与 AGPL-3.0 许可中保留。
+  面板和插件市场此前把原作者当成当前作者显示。
+
+### Verified
+
+- 守卫 59 → **60 项**，新增 1 条钉住日志实现（禁止 `logging.getLogger`
+  与 `LoggerAdapter`）。变异测试确认：改回 `logging.getLogger` → FAIL
+- 全量 `pytest tests/`：**2160 passed, 19 failed**，失败集合与基线一致，
+  **零新增回归**
+- `tests/core/test_logger.py` 重写为 9 项，覆盖官方接口、无 Adapter、
+  方法完整性、路由前缀
+- 运行时验证日志路由：帧落在插件包内，解析到
+  `astrbot.plugin.astrbot_plugin_cerebra`
+
+### 兼容性
+
+- 日志接口对调用方保持兼容（`logger.info(...)` 等用法不变）
+- 配置默认值变化：`enable_conversation_cleanup` 从 `true` → `false`。
+  **已有安装不受影响**（用户配置里已存的值优先于默认值）
+- 版本号 `1.01.0 → 1.01.1`（修订位）
+
 ## [1.01.0] - 2026-12-14
 
 **新增「配置体检」页：检测功能之间、功能与宿主之间的冲突，冲突项变灰。**
