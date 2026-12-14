@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 （暂无）
 
+## [1.1.5] - 2026-12-15
+
+**修复插件市场审核指出的 tiktoken 同步下载阻塞问题。**
+
+### 问题（市场审核意见）
+
+> cerebra/proactive/perception.py:131 - ContextPackager.__init__ 同步调用
+> tiktoken.get_encoding，首次运行会同步联网下载 BPE 文件且无超时，阻塞插件
+> 初始化/事件循环；应改为后台线程预热（复用 warm_up_encoders_async）或
+> 移到异步 initialize 中执行。
+
+### 修复
+
+- `ContextPackager.__init__` 不再调用 `tiktoken.get_encoding`
+- 新增 `token_counter.get_cached_encoder()`：只读预热缓存、不触发下载的
+  事件循环安全接口
+- `ContextPackager._count_tokens` 改为读该缓存：预热未完成时用字符估算，
+  `warm_up_encoders_async` 完成后自动切回精确计数
+- `perception.py` 移除 `import tiktoken`
+- 新增 5 项回归测试（构造期绝不调用 get_encoding、预热前后计数语义、
+  缓存读取不触发下载）
+
+### Verified
+
+- 新增测试 5 项通过（含 token_counter 既有 12 项）
+- 全量测试 **2172 passed / 18 failed**，失败集合与基线一致，零新增回归
+- 守卫 **61/61**
+
 ## [1.1.4] - 2026-12-14
 
 **版本号改用严格 semver（1.01.3 → 1.1.4），修复插件市场发布校验。**

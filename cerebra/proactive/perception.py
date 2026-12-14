@@ -7,10 +7,9 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from xml.sax.saxutils import quoteattr
 
-import tiktoken
-
 from astrbot.api import logger
 
+from ..utils.token_counter import get_cached_encoder
 from .config import ConfigManager
 from .state import StateManager
 
@@ -127,14 +126,18 @@ class ContextPackager:
     ) -> None:
         self._config = config
         self._self_id_get = self_id_get
-        try:
-            self._encoding = tiktoken.get_encoding("cl100k_base")
-        except Exception as e:
-            logger.warning("Iris Reply: tiktoken init failed, falling back to char estimate: %s", e)
-            self._encoding = None
+        # 不在构造期调用 tiktoken.get_encoding：首次运行它会同步联网下载
+        # BPE 文件且没有超时，会阻塞插件初始化/事件循环（审核意见）。
+        # main.initialize 已通过 warm_up_encoders_async 在后台线程预热
+        # cl100k_base；这里只读预热好的缓存，未就绪时先用字符估算，
+        # 预热完成后自动切换为精确计数。
+        self._encoding = get_cached_encoder("cl100k_base")
 
     def _count_tokens(self, text: str) -> int:
-        if self._encoding:
+        if self._encoding is None:
+            # 预热可能在两次调用之间完成：只读缓存，绝不触发下载
+            self._encoding = get_cached_encoder("cl100k_base")
+        if self._encoding is not None:
             return len(self._encoding.encode(text))
         return max(1, len(text) // 2)
 

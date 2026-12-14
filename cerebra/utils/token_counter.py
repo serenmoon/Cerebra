@@ -134,6 +134,15 @@ def get_encoder(encoding_name: str = "cl100k_base"):
     return _try_get_encoder(encoding_name)
 
 
+def get_cached_encoder(encoding_name: str = "cl100k_base"):
+    """只读编码器缓存，不触发下载（事件循环线程安全）。
+
+    ``warm_up_encoders_async`` 在后台线程完成首次下载后，这里才能取到
+    编码器；未预热时返回 None，调用方应降级为字符估算。
+    """
+    return _encoder_cache.get(encoding_name)
+
+
 def count_tokens(text: str, encoding_name: str = "cl100k_base") -> int:
     """计算文本的 Token 数量
 
