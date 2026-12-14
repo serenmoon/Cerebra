@@ -1058,6 +1058,39 @@ def test_logger_uses_official_astrbot_api():
     )
 
 
+def test_l2_embedding_handles_batch_limit():
+    """L2 批量嵌入必须能应对厂商单批上限（DashScope 为 20）。
+
+    线上回归：配置默认 25 超过上限 → HTTP 400 batch size is invalid →
+    批量方法吞异常返回全 None → 729 条全被记成 skipped。
+    修复后：默认 <= 20，且批量被拒时降批重试。
+    """
+    defaults = _read("cerebra/config/defaults.py")
+    assert "l2_embedding_batch_size" in defaults
+    # 默认值不能超过 DashScope 的上限 20
+    import re
+
+    m = re.search(
+        r"l2_embedding_batch_size:\s*int\s*=\s*field\(\s*default=(\d+)", defaults
+    )
+    assert m, "找不到 l2_embedding_batch_size 的默认值"
+    assert int(m.group(1)) <= 20, (
+        f"l2_embedding_batch_size 默认 {m.group(1)} 超过 DashScope 上限 20"
+    )
+
+    adapter = _read("cerebra/l2_memory/adapter.py")
+    assert "_is_batch_limit_error" in adapter, (
+        "缺少批量超限的判定，批量被拒时不会降批重试"
+    )
+    assert "缩小批次到" in adapter, "缺少降批重试的实现"
+
+    io = _read("cerebra/l2_memory/io.py")
+    assert "all(i is None for i in ids)" in io, (
+        "import_entries 缺少「全 None 说明批量失败」的降级判定，"
+        "add_memories_bulk 吞异常时会把整批记成 skipped"
+    )
+
+
 def test_config_health_check_rule_ids_are_stable():
     """规则 ID 必须稳定：前端按 rule_id 去重、日志按它检索。
 

@@ -404,6 +404,47 @@ class TestMemoryImporter:
         assert stats.imported_count == 2
 
     @pytest.mark.asyncio
+    async def test_import_entries_falls_back_when_bulk_returns_all_none(
+        self, mock_adapter
+    ):
+        """add_memories_bulk 吞掉嵌入异常返回 [None]*n 时，必须降级逐条而不是记成 skipped。
+
+        线上回归：DashScope 单批上限 20、配置 25 → 批量被拒 → 批量方法
+        返回全 None → 729 条被记成 skipped=729、imported=0。
+        """
+        entries = [
+            MemoryEntry(id="mem_001", content="记忆1", metadata={}),
+            MemoryEntry(id="mem_002", content="记忆2", metadata={}),
+        ]
+
+        mock_adapter.add_memories_bulk = AsyncMock(return_value=[None, None])
+        mock_adapter.add_memory = AsyncMock(return_value="mem_new")
+
+        importer = MemoryImporter(mock_adapter)
+        stats = await importer.import_entries(entries)
+
+        assert stats.imported_count == 2, "批量全 None 时必须走逐条降级"
+        assert stats.skipped_count == 0
+        assert mock_adapter.add_memory.await_count == 2
+
+    @pytest.mark.asyncio
+    async def test_import_entries_falls_back_when_bulk_raises(self, mock_adapter):
+        """add_memories_bulk 抛异常时同样降级逐条。"""
+        entries = [
+            MemoryEntry(id="mem_001", content="记忆1", metadata={}),
+            MemoryEntry(id="mem_002", content="记忆2", metadata={}),
+        ]
+
+        mock_adapter.add_memories_bulk = AsyncMock(side_effect=RuntimeError("embed down"))
+        mock_adapter.add_memory = AsyncMock(return_value="mem_new")
+
+        importer = MemoryImporter(mock_adapter)
+        stats = await importer.import_entries(entries)
+
+        assert stats.imported_count == 2
+        assert mock_adapter.add_memory.await_count == 2
+
+    @pytest.mark.asyncio
     async def test_import_preserves_per_entry_persona_id(self, mock_adapter):
         """导入时必须按条目透传 persona_id，否则迁移会塌缩人格隔离"""
         export_data = {

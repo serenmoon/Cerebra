@@ -7,6 +7,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 （暂无）
 
+## [1.01.3] - 2026-12-14
+
+**修复 L2 批量导入因 DashScope 单批上限失败：729 条全被记成 skipped。**
+
+### 问题
+
+线上全量导入日志：
+
+```
+批量添加记忆失败：DashScope Embedding API request failed (HTTP 400):
+InvalidParameter - batch size is invalid, it should not be larger than 20.
+l2_memory: {'total_count': 729, 'imported_count': 0, 'skipped_count': 729, 'error_count': 0}
+```
+
+两个根因叠加：
+
+1. **批量配置默认 25 超过 DashScope 单批上限 20** —— `_embed_in_batches`
+   直接按配置切片调用 provider，被拒后没有降批重试。
+2. **`add_memories_bulk` 吞掉了异常**：catch 后返回 `[None] * len(items)`，
+   所以 `import_entries` 里「整批异常则逐条降级」的 except 分支根本不会触发，
+   全 None 被当成「全部跳过」记成 `skipped_count=729`。
+   （去重命中会返回既有 ID，全 None 不可能是「全部跳过」。）
+
+### 修复
+
+1. **`_embed_in_batches` 自适应降批**：批量被拒且错误属于「batch size /
+   larger than / too many」时，把批次减半重试；降到 1 条仍被拒则抛出。
+   非批量类错误（401、网络错误）不重试，直接抛出。
+2. **默认批量 25 → 20**（`l2_embedding_batch_size`，DashScope 上限）。
+3. **`import_entries` 降级条件修正**：批量返回全 None（或长度不匹配）也走
+   逐条降级，不再把整批失败记成 skipped。
+
+### Verified
+
+- 新增 4 项测试：批量超限自动降批、非批量错误不重试、单条仍被拒不无限重试、
+  批量返回全 None 时降级逐条。全部通过。
+- `tests/l2_memory` 191 项通过（除一个已知 Windows 文件锁抖动项）
+- 全量 `pytest tests/`：**2166 passed, 18 failed**，失败集合与基线一致，
+  **零新增回归**
+- 守卫 **60 项**全通过
+
+### 兼容性
+
+- `l2_embedding_batch_size` 默认值 25 → 20；已保存的旧值仍生效（但会触发降批重试）
+- 版本号 `1.01.2 → 1.01.3`（修订位）
+
 ## [1.01.2] - 2026-12-14
 
 **修复数据导入过慢：L2 改为批量嵌入，L3 改为单事务提交。**

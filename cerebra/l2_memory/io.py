@@ -460,7 +460,7 @@ class MemoryImporter:
         性能：走 ``add_memories_bulk`` 而不是逐条 ``add_memory``。
         逐条导入会让每条记忆各发一次 Embedding 请求——729 条就是 729 次
         模型调用，这是导入慢的根因。批量接口按 ``l2_embedding_batch_size``
-        （默认 25）分批，请求数降到约 1/25。
+        （默认 20）分批，请求数降到约 1/20。
 
         Args:
             entries: 记忆条目列表
@@ -490,6 +490,7 @@ class MemoryImporter:
 
         for persona_id, group in by_persona.items():
             items = [(e.content, e.metadata) for e in group]
+            ids: List[Optional[str]] = []
             try:
                 ids = await self._adapter.add_memories_bulk(
                     items,
@@ -497,9 +498,18 @@ class MemoryImporter:
                     persona_id=persona_id,
                 )
             except Exception as e:
-                # 整批失败时降级为逐条，保证能导入的部分不丢
                 logger.warning(
                     f"批量导入 persona={persona_id} 失败（{e}），降级为逐条导入"
+                )
+                ids = []
+
+            # add_memories_bulk 内部会 catch 嵌入异常并返回 [None]*n，
+            # 不会抛出来。全 None 说明整批失败（去重命中会返回既有 ID，
+            # 所以全 None 不可能是「全部跳过」）。这里降级逐条重试，
+            # 避免把整批失败误记成 skipped（线上曾出现 skipped=729）。
+            if len(ids) != len(group) or (group and all(i is None for i in ids)):
+                logger.warning(
+                    f"批量导入 persona={persona_id} 未成功，降级为逐条导入"
                 )
                 ids = []
                 for entry in group:

@@ -1060,17 +1060,43 @@ class L2MemoryAdapter(Component):
         return normalized
 
     async def _embed_in_batches(self, texts: list[str]) -> list[list[float]]:
-        """按批次上限调用 Embedding Provider，返回顺序与输入一致。"""
-        batch_size = max(1, int(get_config().get("l2_embedding_batch_size") or 25))
+        """按批次上限调用 Embedding Provider，返回顺序与输入一致。
+
+        部分厂商对单批条数有更严格限制（如 DashScope 单批 ≤ 20），
+        配置值超出时请求会被 HTTP 400 拒绝。被拒时把批次减半重试，
+        而不是直接失败——否则 729 条导入会因首批 25 条被拒而全军覆没。
+        """
+        batch_size = max(1, int(get_config().get("l2_embedding_batch_size") or 20))
         vectors: list[list[float]] = []
-        for start in range(0, len(texts), batch_size):
+        start = 0
+        while start < len(texts):
+            chunk = texts[start : start + batch_size]
             self._embedding_request_count += 1
-            vectors.extend(
-                await self._embedding_provider.get_embeddings(
-                    texts[start : start + batch_size]
+            try:
+                vectors.extend(
+                    await self._embedding_provider.get_embeddings(chunk)
                 )
-            )
+            except Exception as e:
+                if len(chunk) > 1 and self._is_batch_limit_error(e):
+                    batch_size = max(1, len(chunk) // 2)
+                    logger.warning(
+                        f"Embedding 批量请求被拒（{len(chunk)} 条），"
+                        f"缩小批次到 {batch_size} 后重试：{e}"
+                    )
+                    continue
+                raise
+            start += len(chunk)
         return vectors
+
+    @staticmethod
+    def _is_batch_limit_error(exc: Exception) -> bool:
+        """判断异常是否属于「单批条数超过厂商上限」。
+
+        只对这类错误做降批重试，其它错误（鉴权失败、网络错误等）直接抛出，
+        避免把小批量重试当成万能兜底而掩盖真实故障。
+        """
+        msg = str(exc).lower()
+        return "batch size" in msg or "larger than" in msg or "too many" in msg
 
     def get_embedding_stats(self) -> Dict[str, int]:
         """返回进程内 Embedding 请求/文本累计数。"""

@@ -87,7 +87,8 @@ async def test_embed_honours_configured_batch_size():
 
 
 @pytest.mark.asyncio
-async def test_embed_surfaces_provider_errors():
+async def test_embed_shrinks_batch_on_limit_error():
+    """厂商限制比配置更严（如 DashScope 单批 ≤ 20）时应自动降批重试而非整批失败。"""
     provider = LimitedProvider(limit=5)
     adapter, config = _adapter(provider, batch_size=25)
 
@@ -95,5 +96,60 @@ async def test_embed_surfaces_provider_errors():
         "astrbot_plugin_cerebra.cerebra.l2_memory.adapter.get_config",
         return_value=config,
     ):
-        with pytest.raises(ValueError, match="batch size is invalid"):
+        vectors = await adapter._embed([str(i) for i in range(6)])
+
+    # 6 条被拒 → 降到 3 条一批 → 3 + 3 都成功
+    assert provider.batches == [3, 3]
+    assert len(vectors) == 6
+
+
+@pytest.mark.asyncio
+async def test_embed_surfaces_non_batch_errors():
+    """非批量超限类错误不应被降批重试吞掉。"""
+
+    class BrokenProvider:
+        def __init__(self):
+            self.calls = 0
+
+        async def get_embeddings(self, texts):
+            self.calls += 1
+            raise ValueError("401 Unauthorized: invalid api key")
+
+    provider = BrokenProvider()
+    adapter, config = _adapter(provider, batch_size=25)
+
+    with patch(
+        "astrbot_plugin_cerebra.cerebra.l2_memory.adapter.get_config",
+        return_value=config,
+    ):
+        with pytest.raises(ValueError, match="invalid api key"):
             await adapter._embed([str(i) for i in range(6)])
+
+    # 只有一次尝试，不降批重试
+    assert provider.calls == 1
+
+
+@pytest.mark.asyncio
+async def test_embed_surfaces_if_single_item_still_rejected():
+    """降批到 1 条仍被拒说明不是批量问题，应抛出而不是无限重试。"""
+
+    class AlwaysReject:
+        def __init__(self):
+            self.calls = 0
+
+        async def get_embeddings(self, texts):
+            self.calls += 1
+            raise ValueError("batch size is invalid: 1")
+
+    provider = AlwaysReject()
+    adapter, config = _adapter(provider, batch_size=25)
+
+    with patch(
+        "astrbot_plugin_cerebra.cerebra.l2_memory.adapter.get_config",
+        return_value=config,
+    ):
+        with pytest.raises(ValueError, match="batch size is invalid"):
+            await adapter._embed([str(i) for i in range(3)])
+
+    # 3 -> 1，然后 1 条仍被拒，抛出（不会无限循环）
+    assert provider.calls <= 3
