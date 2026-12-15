@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 （暂无）
 
+## [1.1.7] - 2026-12-15
+
+**人格自迭代「编辑迭代任务」对话框改版（UI 评审 P0–P2 + 完成度门槛三轮修订，Finish-Gate 最终 PASS）。**
+
+### 改版
+
+- **对话框骨架**：固定标题（编辑模式显示任务名 + Persona 身份）、固定取消/保存底栏，仅正文滚动；
+  右上关闭按钮（40px 热区）；`iris-dialog` 样式统一
+- **表单分 4 组**：基础设置 / 学习语料范围 / 触发与保护 / 高级设置（生成/审查 Provider 折叠，
+  标题带「沿用默认 / 已自定义」徽标 + 实际生效路由摘要）
+- **来源 chip**：显示可读群名/用户名 + 次要原始 ID；长 ID 单行省略 + tooltip 完整值；移除按钮可区分 aria-label
+- **字段级校验**：中文可执行文案、主题 error 色 + 图标、聚焦并滚动到出错字段、后端字段错误映射；
+  数字字段带「条 / 小时」单位与范围（1–100000 / 1–720）
+- **私聊键迁移**：旧 `private:` 键移出「学习来源群」→ 三选一迁移面板（保留原范围默认 / 全部私聊 / 不再学习私聊），
+  不再默认扩围；旧私聊-only 任务保持原范围时群范围进锁定只读态（不再显示误导的「全部群聊」）
+- **来源范围显式化**：群/用户各有「全部 ↔ 仅指定」单选；「仅指定」为空字段级报错，清空最后一个 chip
+  不再静默变成全部
+- **全人格风险**：确认不预勾选、切换编辑范围即重置；文案如实说明「独立复核是系统隔离上下文的复核调用，
+  不是人工审批；未单独指定审查 Provider 时可能沿用生成/默认的同一 Provider/模型」
+- **未保存修改**：X / 取消 有改动弹「放弃修改？」确认；无改动直接关
+- **全局错误**：对话框内 errorContainer 错误区 + 重试；snackbar 底部主题容器 + 字段名脱敏
+- **新增只读接口** `GET /persona-evolution/provider-info`：宿主默认 Provider、模块 `provider` /
+  `review_provider` 配置、`collect_private` 状态
+- 焦点态统一主题 primary；checkbox 选中色统一 primary；隐私说明与告警间距按评审调整
+
+### Verified
+
+- 前端 `npm run test:run`：**62 passed**（personaEvolutionForm 50 + request 5 + graphemeDiff 7）
+- 后端 `tests/web/test_persona_evolution_routes.py`：**134 passed**；`tests/web` 203 passed
+- `npm run build:check` 通过（`PersonaEvolutionView-NRXaLUTC.js`）
+- 守卫 **61/61**
+- 三轮 Finish-Gate 复审：**PASS**；40 张三档视口（1661×863 / 1440×900 / 390×844）运行时截图证据
+
 ## [1.1.6] - 2026-12-15
 
 **修复「人格自迭代 → 编辑迭代任务」保存报 `source_group_ids 含空值或超长元素（最大 64 字符）`。**

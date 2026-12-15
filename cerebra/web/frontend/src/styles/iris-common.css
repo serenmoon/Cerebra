@@ -270,6 +270,77 @@
   padding-bottom: 12px;
 }
 
+/* ============ 统一表单焦点态 ============ */
+
+/* outlined 字段聚焦（以及浮起标签）使用主题 primary，而不是高对比的纯白/灰白 */
+.v-field--variant-outlined.v-field--focused:not(.v-field--error):not(.v-field--disabled) .v-field__outline {
+  color: rgb(var(--v-theme-primary));
+}
+.v-field--variant-outlined.v-field--focused:not(.v-field--error):not(.v-field--disabled) .v-label.v-field-label {
+  color: rgb(var(--v-theme-primary));
+}
+
+/* 长 ID 等宽 tooltip：桌面最宽约 360px，窄屏不超出视口；无空格长串强制断行 */
+.v-tooltip > .v-overlay__content.persona-scope-tooltip {
+  max-width: min(360px, calc(100vw - 32px)) !important;
+  padding: 8px 12px;
+  color: rgb(var(--v-theme-onSurface, 228, 227, 235));
+  background: rgb(var(--v-theme-surfaceContainerHigh, 38, 38, 45));
+  border: 1px solid var(--iris-border-color-strong);
+  border-radius: 8px;
+  box-shadow: var(--iris-shadow-lg);
+  font-family: 'JetBrains Mono', 'Fira Code', Consolas, Monaco, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  letter-spacing: 0;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+/* 全局瞬时反馈：克制的 M3 容器色 + 图标，不再使用高饱和 error 实底；默认贴底避免遮挡标题栏 */
+.iris-global-snackbar .v-snackbar__wrapper {
+  min-height: 44px;
+  padding: 10px 14px !important;
+  color: rgb(var(--v-theme-onSurface, 228, 227, 235));
+  background: rgb(var(--v-theme-surfaceContainerHigh, 38, 38, 45)) !important;
+  border: 1px solid var(--iris-border-color-strong);
+  border-radius: 10px !important;
+  box-shadow: var(--iris-shadow-lg) !important;
+}
+.iris-global-snackbar--error .v-snackbar__wrapper {
+  color: rgb(var(--v-theme-onErrorContainer, 255, 218, 214)) !important;
+  background: rgb(var(--v-theme-errorContainer, 147, 0, 10)) !important;
+  border-color: rgba(var(--v-theme-onErrorContainer, 255, 218, 214), 0.2);
+}
+.iris-global-snackbar--success .v-snackbar__wrapper {
+  color: rgb(var(--v-theme-onSuccessContainer, 161, 244, 178)) !important;
+  background: rgb(var(--v-theme-successContainer, 0, 83, 34)) !important;
+  border-color: rgba(var(--v-theme-onSuccessContainer, 161, 244, 178), 0.2);
+}
+.iris-global-snackbar .iris-global-snackbar__content {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.iris-global-snackbar .iris-global-snackbar__icon {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: inherit !important;
+  opacity: 1 !important;
+}
+.iris-global-snackbar .iris-global-snackbar__text {
+  min-width: 0;
+  color: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.55;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}
+
 /* ============ 统一过渡动画 ============ */
 
 .iris-fade-enter-active,

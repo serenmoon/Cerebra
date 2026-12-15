@@ -4,6 +4,7 @@ import type {
   EvolutionJob,
   EvolutionJobInput,
   EvolutionPersona,
+  EvolutionProviderInfo,
   EvolutionRevision,
   EvolutionRun,
   EvolutionSampleStats
@@ -111,6 +112,20 @@ export async function getEvolutionSampleStats(): Promise<EvolutionSampleStats> {
   const response = await apiGet<any>('persona-evolution/samples/stats')
   assertSuccess(response, '获取语料统计失败')
   return response.stats
+}
+
+/** 只读运行时信息：宿主默认对话 Provider 与 persona_evolution.collect_private 当前状态 */
+export async function getEvolutionProviderInfo(): Promise<EvolutionProviderInfo> {
+  const response = await apiGet<any>('persona-evolution/provider-info')
+  assertSuccess(response, '获取运行时 Provider 信息失败')
+  const normalizeId = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null)
+  return {
+    available: response.available === true,
+    default_provider_id: normalizeId(response.default_provider_id),
+    module_provider_id: normalizeId(response.module_provider_id),
+    module_review_provider_id: normalizeId(response.module_review_provider_id),
+    collect_private: response.collect_private === true
+  }
 }
 
 export async function clearEvolutionSamples(scope: { group_id?: string; user_id?: string }): Promise<number> {

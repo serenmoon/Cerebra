@@ -73,14 +73,17 @@ class FakeWebContext:
 
 
 class FakeManager:
-    """组件管理器 fake：只认识 persona_evolution"""
+    """组件管理器 fake：认识 persona_evolution，可选提供 llm_manager（provider-info 用）"""
 
-    def __init__(self, component):
+    def __init__(self, component, llm_manager=None):
         self._component = component
+        self._llm_manager = llm_manager
 
     def get_component(self, name, type_=None):
         if name == "persona_evolution":
             return self._component
+        if name == "llm_manager":
+            return self._llm_manager
         return None
 
 
@@ -290,6 +293,248 @@ class TestPersonas:
             f"{PREFIX}/personas/clone-default", json={"persona_id": "p2"}
         )
         assert resp.status_code == 400
+
+
+class TestProviderInfo:
+    """GET /provider-info：只读返回宿主默认/模块 Provider 配置与私聊采集开关，全部容错。"""
+
+    @staticmethod
+    def _install(
+        monkeypatch,
+        manager=None,
+        llm_manager=...,
+        collect_private=None,
+        module_provider=None,
+        module_review_provider=None,
+    ):
+        if manager is None:
+            manager = FakeManager(None, llm_manager=None if llm_manager is ... else llm_manager)
+        monkeypatch.setattr(pe_routes, "get_component_manager", lambda: manager)
+        values = {}
+        if collect_private is not None:
+            values["persona_evolution.collect_private"] = collect_private
+        if module_provider is not None:
+            values["persona_evolution.provider"] = module_provider
+        if module_review_provider is not None:
+            values["persona_evolution.review_provider"] = module_review_provider
+        if values:
+            monkeypatch.setattr(
+                pe_routes,
+                "get_config",
+                lambda: SimpleNamespace(
+                    get=lambda key, default=None: values.get(key, default)
+                ),
+            )
+
+    @pytest.mark.asyncio
+    async def test_returns_llm_default_provider_and_collect_private(self, web_env, monkeypatch):
+        llm = SimpleNamespace(
+            is_available=True,
+            _get_default_provider=Mock(return_value="  astrbot:openai:gpt-4.1  "),
+        )
+        self._install(monkeypatch, llm_manager=llm)
+
+        resp = await web_env.app.test_client().get(f"{PREFIX}/provider-info")
+        data = await resp.get_json()
+
+        assert resp.status_code == 200
+        assert data == {
+            "success": True,
+            "available": True,
+            "default_provider_id": "astrbot:openai:gpt-4.1",
+            "module_provider_id": None,
+            "module_review_provider_id": None,
+            "collect_private": False,
+        }
+        llm._get_default_provider.assert_called_once_with()
+
+    @pytest.mark.asyncio
+    async def test_collect_private_true_from_config(self, web_env, monkeypatch):
+        self._install(
+            monkeypatch,
+            llm_manager=SimpleNamespace(is_available=True, _get_default_provider=lambda: "p1"),
+            collect_private=True,
+        )
+
+        resp = await web_env.app.test_client().get(f"{PREFIX}/provider-info")
+        data = await resp.get_json()
+
+        assert data["success"] is True
+        assert data["collect_private"] is True
+        assert data["default_provider_id"] == "p1"
+
+    @pytest.mark.asyncio
+    async def test_returns_module_provider_and_review_provider_config(self, web_env, monkeypatch):
+        """R2：同时返回 persona_evolution.provider / review_provider，供前端计算实际生效路由。"""
+        self._install(
+            monkeypatch,
+            llm_manager=SimpleNamespace(is_available=True, _get_default_provider=lambda: "host-default"),
+            collect_private=True,
+            module_provider="  astrbot:openai:gpt-4.1  ",
+            module_review_provider="  astrbot:anthropic:claude-sonnet-4  ",
+        )
+
+        resp = await web_env.app.test_client().get(f"{PREFIX}/provider-info")
+        data = await resp.get_json()
+
+        assert resp.status_code == 200
+        assert data == {
+            "success": True,
+            "available": True,
+            "default_provider_id": "host-default",
+            "module_provider_id": "astrbot:openai:gpt-4.1",
+            "module_review_provider_id": "astrbot:anthropic:claude-sonnet-4",
+            "collect_private": True,
+        }
+
+    @pytest.mark.asyncio
+    async def test_module_provider_config_normalizes_blank_and_survives_unavailable_llm(
+        self, web_env, monkeypatch
+    ):
+        self._install(
+            monkeypatch,
+            llm_manager=SimpleNamespace(is_available=False),
+            module_provider="   ",
+            module_review_provider="review-only",
+        )
+        resp = await web_env.app.test_client().get(f"{PREFIX}/provider-info")
+        data = await resp.get_json()
+
+        assert data["available"] is False
+        assert data["default_provider_id"] is None
+        # 空白归一为 None；即便宿主 LLMManager 不可用，模块配置仍如实返回给前端
+        assert data["module_provider_id"] is None
+        assert data["module_review_provider_id"] == "review-only"
+
+    @pytest.mark.asyncio
+    async def test_real_config_file_module_provider_keys_are_read(self, web_env, monkeypatch, tmp_path):
+        """用真实 init_config 验证读取的是 persona_evolution.provider / review_provider 扁平键。"""
+        reset_config()
+        init_config(
+            {
+                "persona_evolution": {
+                    "enable": True,
+                    "provider": "module-gen",
+                    "review_provider": "module-review",
+                    "collect_private": True,
+                }
+            },
+            tmp_path,
+        )
+        try:
+            resp = await web_env.app.test_client().get(f"{PREFIX}/provider-info")
+            data = await resp.get_json()
+        finally:
+            # 恢复 fixture 建立的配置，避免影响同用例尾部 reset 之外的后续读取
+            reset_config()
+            init_config({"persona_evolution": {"enable": True}}, tmp_path)
+        assert data["module_provider_id"] == "module-gen"
+        assert data["module_review_provider_id"] == "module-review"
+        assert data["collect_private"] is True
+
+    @pytest.mark.asyncio
+    async def test_missing_llm_manager_is_tolerated(self, web_env):
+        # 默认 FakeManager 只认识 persona_evolution：llm_manager 返回 None
+        resp = await web_env.app.test_client().get(f"{PREFIX}/provider-info")
+        data = await resp.get_json()
+
+        assert resp.status_code == 200
+        assert data == {
+            "success": True,
+            "available": False,
+            "default_provider_id": None,
+            "module_provider_id": None,
+            "module_review_provider_id": None,
+            "collect_private": False,
+        }
+
+    @pytest.mark.asyncio
+    async def test_unavailable_llm_manager_is_not_called(self, web_env, monkeypatch):
+        getter = Mock(side_effect=AssertionError("不可用的 LLMManager 不应读取默认 Provider"))
+        self._install(
+            monkeypatch,
+            llm_manager=SimpleNamespace(is_available=False, _get_default_provider=getter),
+        )
+
+        resp = await web_env.app.test_client().get(f"{PREFIX}/provider-info")
+        data = await resp.get_json()
+
+        assert resp.status_code == 200
+        assert data["available"] is False
+        assert data["default_provider_id"] is None
+        getter.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_backend_fallback_when_manager_getter_missing(self, web_env, monkeypatch):
+        llm = SimpleNamespace(
+            is_available=True,
+            _backend=SimpleNamespace(default_provider_id=lambda: "backend-default"),
+        )
+        self._install(monkeypatch, llm_manager=llm)
+
+        resp = await web_env.app.test_client().get(f"{PREFIX}/provider-info")
+        data = await resp.get_json()
+
+        assert data["available"] is True
+        assert data["default_provider_id"] == "backend-default"
+
+    @pytest.mark.asyncio
+    async def test_provider_read_failure_and_empty_value_degrade_to_none(self, web_env, monkeypatch):
+        llm = SimpleNamespace(
+            is_available=True,
+            _get_default_provider=Mock(side_effect=RuntimeError("backend not ready")),
+        )
+        self._install(monkeypatch, llm_manager=llm)
+
+        resp = await web_env.app.test_client().get(f"{PREFIX}/provider-info")
+        data = await resp.get_json()
+        assert resp.status_code == 200
+        assert data["success"] is True
+        assert data["available"] is True
+        assert data["default_provider_id"] is None
+
+        llm._get_default_provider = Mock(return_value="   ")
+        resp = await web_env.app.test_client().get(f"{PREFIX}/provider-info")
+        data = await resp.get_json()
+        assert data["available"] is True
+        assert data["default_provider_id"] is None
+
+    @pytest.mark.asyncio
+    async def test_manager_and_config_failures_are_tolerated(self, web_env, monkeypatch):
+        class ExplodingManager:
+            def get_component(self, name, type_=None):
+                raise RuntimeError("manager exploded")
+
+        monkeypatch.setattr(
+            pe_routes, "get_config", Mock(side_effect=RuntimeError("config not initialized"))
+        )
+        self._install(monkeypatch, manager=ExplodingManager())
+
+        resp = await web_env.app.test_client().get(f"{PREFIX}/provider-info")
+        data = await resp.get_json()
+
+        assert resp.status_code == 200
+        assert data == {
+            "success": True,
+            "available": False,
+            "default_provider_id": None,
+            "module_provider_id": None,
+            "module_review_provider_id": None,
+            "collect_private": False,
+        }
+
+    @pytest.mark.asyncio
+    async def test_manager_lookup_exception_is_tolerated(self, web_env, monkeypatch):
+        monkeypatch.setattr(
+            pe_routes, "get_component_manager", Mock(side_effect=RuntimeError("not ready"))
+        )
+        resp = await web_env.app.test_client().get(f"{PREFIX}/provider-info")
+        data = await resp.get_json()
+
+        assert resp.status_code == 200
+        assert data["success"] is True
+        assert data["available"] is False
+        assert data["default_provider_id"] is None
 
 
 class TestJobsCrud:

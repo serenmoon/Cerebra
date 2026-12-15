@@ -20,6 +20,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from quart import Response, jsonify, request
 
+from ...config import get_config
 from ...core import get_component_manager, get_logger
 from ...persona_evolution import PersonaEvolutionComponent
 from ...persona_evolution.goals import (
@@ -956,6 +957,112 @@ async def sample_stats():
         return handle_exception(e, "获取语料统计")
 
 
+def _resolve_default_provider_id(manager: Any) -> Tuple[bool, Optional[str]]:
+    """只读解析宿主默认对话 Provider。
+
+    Returns:
+        (llm_available, default_provider_id)
+        - llm_manager 缺失 / 未就绪时 (False, None)，不抛错；
+        - 优先调用 LLMManager._get_default_provider()，退回 backend.default_provider_id()；
+        - 读取失败或空值都归一为 None，由前端按 unknown / unavailable / no_default 状态如实展示。
+    """
+    llm_manager = None
+    try:
+        if manager is not None:
+            llm_manager = manager.get_component("llm_manager")
+    except Exception as e:
+        logger.debug(f"解析 LLMManager 失败：{e}")
+        llm_manager = None
+    if not llm_manager or not getattr(llm_manager, "is_available", False):
+        return False, None
+
+    value: Any = None
+    try:
+        getter = getattr(llm_manager, "_get_default_provider", None)
+        if callable(getter):
+            value = getter()
+        else:
+            backend = getattr(llm_manager, "_backend", None)
+            backend_getter = getattr(backend, "default_provider_id", None)
+            if callable(backend_getter):
+                value = backend_getter()
+    except Exception as e:
+        logger.debug(f"读取默认对话 Provider 失败：{e}")
+        value = None
+
+    if isinstance(value, str) and value.strip():
+        return True, value.strip()
+    return True, None
+
+
+def _collect_private_enabled() -> bool:
+    """读取人格自迭代是否已开启私聊采集；配置未初始化/异常时按未开启处理。"""
+    try:
+        return bool(get_config().get("persona_evolution.collect_private", False))
+    except Exception as e:
+        logger.debug(f"读取 persona_evolution.collect_private 失败：{e}")
+        return False
+
+
+def _clean_provider_config_value(value: Any) -> Optional[str]:
+    """模块 Provider 配置归一：仅接受非空字符串并去首尾空白，其余为 None。"""
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    return None
+
+
+def _module_provider_config() -> Tuple[Optional[str], Optional[str]]:
+    """读取模块级 Provider 配置（persona_evolution.provider / review_provider）。
+
+    只读 get_config()；配置未初始化或读取异常时返回 (None, None)，不影响接口成功返回。
+    """
+    try:
+        config = get_config()
+        return (
+            _clean_provider_config_value(config.get("persona_evolution.provider", "")),
+            _clean_provider_config_value(config.get("persona_evolution.review_provider", "")),
+        )
+    except Exception as e:
+        logger.debug(f"读取模块 Provider 配置失败：{e}")
+        return None, None
+
+
+async def provider_info():
+    """GET /provider-info：对话框展示用的只读运行时信息。
+
+    - available：宿主 LLMManager 是否可用；
+    - default_provider_id：宿主默认对话 Provider ID（不可用/读取失败为 null）；
+    - module_provider_id：模块配置 persona_evolution.provider（未填写为 null）；
+    - module_review_provider_id：模块配置 persona_evolution.review_provider（未填写为 null）；
+    - collect_private：插件配置 persona_evolution.collect_private 当前值。
+
+    前端按以下优先级计算两个阶段实际生效的 Provider（参数 > 模块配置 > 宿主默认）：
+    - 生成：任务生成值 > persona_evolution.provider > 宿主默认
+    - 审查：任务审查值 > 任务生成值 > persona_evolution.review_provider > 宿主默认
+
+    该接口不依赖 persona_evolution 业务组件与数据库，任何一项读取失败都容错返回，
+    不向前端泄露内部异常细节。
+    """
+    default_provider_id: Optional[str] = None
+    available = False
+    try:
+        manager = get_component_manager()
+        available, default_provider_id = _resolve_default_provider_id(manager)
+    except Exception as e:
+        logger.debug(f"获取组件管理器失败（provider-info 降级）：{e}")
+    module_provider_id, module_review_provider_id = _module_provider_config()
+    return jsonify(
+        {
+            "success": True,
+            "available": available,
+            "default_provider_id": default_provider_id,
+            "module_provider_id": module_provider_id,
+            "module_review_provider_id": module_review_provider_id,
+            "collect_private": _collect_private_enabled(),
+        }
+    )
+
+
 async def clear_samples():
     """POST /samples/clear：按群/用户清除语料（都不传清空全部）"""
     try:
@@ -1050,6 +1157,7 @@ def register_persona_evolution_routes(context) -> None:
     routes = [
         (f"{prefix}/personas", list_personas, ["GET"], "获取 Persona 列表"),
         (f"{prefix}/goals", list_goals, ["GET"], "获取人格迭代目标预设"),
+        (f"{prefix}/provider-info", provider_info, ["GET"], "获取默认 Provider 与私聊采集状态"),
         (f"{prefix}/personas/clone-default", clone_default_persona, ["POST"], "克隆 default Persona"),
         (f"{prefix}/jobs", list_jobs, ["GET"], "获取迭代 Job 列表"),
         (f"{prefix}/jobs", create_job, ["POST"], "创建迭代 Job"),

@@ -148,6 +148,20 @@ export interface EvolutionJobInput {
   protected_fragments: string[]
 }
 
+/** GET persona-evolution/provider-info：对话框展示用的只读运行时信息 */
+export interface EvolutionProviderInfo {
+  /** 宿主 LLMManager 是否可用 */
+  available: boolean
+  /** 宿主默认对话 Provider ID；不可用/未配置时为 null */
+  default_provider_id: string | null
+  /** 模块配置 persona_evolution.provider；未填写为 null */
+  module_provider_id: string | null
+  /** 模块配置 persona_evolution.review_provider；未填写为 null */
+  module_review_provider_id: string | null
+  /** 插件配置 persona_evolution.collect_private 当前值 */
+  collect_private: boolean
+}
+
 // ============================================
 // 组件状态类型
 // ============================================
