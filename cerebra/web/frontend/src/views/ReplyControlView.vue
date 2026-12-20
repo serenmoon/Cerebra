@@ -18,27 +18,27 @@
       </v-card-title>
       <v-card-text class="pt-0">
         <div class="text-body-2 text-medium-emphasis">
-          管理白名单群聊的主动回复行为，查看 LLM 决策统计与调用日志。触发与主动发起参数请在「隐藏参数」页调整。
+          管理白名单会话的主动回复行为，查看 LLM 决策统计与调用日志。触发与主动发起参数请在「隐藏参数」页调整。
         </div>
       </v-card-text>
     </v-card>
 
     <v-card color="surface" variant="flat" class="iris-card">
       <v-tabs v-model="tab" color="primary" density="comfortable">
-        <v-tab value="manage" prepend-icon="mdi-account-group">群聊管理</v-tab>
+        <v-tab value="manage" prepend-icon="mdi-account-group">会话管理</v-tab>
         <v-tab value="stats" prepend-icon="mdi-chart-pie">统计监控</v-tab>
       </v-tabs>
 
       <v-divider />
 
       <v-window v-model="tab">
-        <!-- ============ 群聊管理 ============ -->
+        <!-- ============ 会话管理 ============ -->
         <v-window-item value="manage">
           <div class="pa-4">
             <div class="d-flex align-center ga-3 mb-4 flex-wrap">
               <v-text-field
                 v-model="newGroupId"
-                label="输入群ID以添加到白名单"
+                label="输入会话ID以添加到白名单"
                 density="compact"
                 variant="outlined"
                 hide-details
@@ -53,7 +53,7 @@
                 :disabled="!newGroupId.trim()"
                 @click="handleEnableGroup"
               >
-                启用群聊
+                启用会话
               </v-btn>
             </div>
 
@@ -67,15 +67,15 @@
 
             <div v-else-if="!whitelist.length" class="iris-empty-state">
               <v-icon icon="mdi-inbox-outline" size="48" />
-              <div class="iris-empty-state__title">暂无已启用的群聊</div>
-              <div class="iris-empty-state__desc">在上方输入群ID并点击「启用群聊」</div>
+              <div class="iris-empty-state__title">暂无已启用的会话</div>
+              <div class="iris-empty-state__desc">在上方输入会话ID并点击「启用会话」</div>
             </div>
 
             <div v-else class="table-wrapper">
               <v-table density="compact" class="iris-table">
                 <thead>
                   <tr>
-                    <th>群ID</th>
+                    <th>会话ID</th>
                     <th>状态机</th>
                     <th>意愿</th>
                     <th>消息</th>
@@ -148,7 +148,7 @@
                       </v-chip>
                     </td>
                     <td>
-                      <v-tooltip text="重置群状态" location="top">
+                      <v-tooltip text="重置会话状态" location="top">
                         <template #activator="{ props }">
                           <v-btn
                             icon="mdi-restore"
@@ -159,7 +159,7 @@
                           />
                         </template>
                       </v-tooltip>
-                      <v-tooltip text="禁用该群主动回复" location="top">
+                      <v-tooltip text="禁用该会话主动回复" location="top">
                         <template #activator="{ props }">
                           <v-btn
                             icon="mdi-block-helper"
@@ -200,7 +200,7 @@
                 <v-select
                   v-model="selectedGroup"
                   :items="groupFilterItems"
-                  label="群聊筛选"
+                  label="会话筛选"
                   density="compact"
                   variant="outlined"
                   hide-details
@@ -218,16 +218,16 @@
                 </v-btn>
               </div>
 
-              <div class="text-subtitle-1 font-weight-medium mb-2">群聊概览</div>
+              <div class="text-subtitle-1 font-weight-medium mb-2">会话概览</div>
               <div v-if="!statsGroups.length" class="iris-empty-state">
                 <v-icon icon="mdi-inbox-outline" size="48" />
-                <div class="iris-empty-state__title">暂无群聊数据</div>
+                <div class="iris-empty-state__title">暂无会话数据</div>
               </div>
               <div v-else class="table-wrapper mb-6">
                 <v-table density="compact" class="iris-table">
                   <thead>
                     <tr>
-                      <th>群ID</th>
+                      <th>会话ID</th>
                       <th>状态</th>
                       <th>意愿</th>
                       <th>决策</th>
@@ -426,7 +426,7 @@ const willingnessItems = [
 ]
 
 const groupFilterItems = computed(() => [
-  { title: '全部群聊', value: '' },
+  { title: '全部会话', value: '' },
   ...statsGroups.value.map(g => ({ title: g.group_id, value: g.group_id }))
 ])
 
@@ -526,7 +526,7 @@ const handleEnableGroup = async () => {
   try {
     await enableReplyGroup(gid)
     newGroupId.value = ''
-    notify(`已启用群 ${gid}`)
+    notify(`已启用会话 ${gid}`)
     loadManage()
   } catch (e: unknown) {
     notify((e as Error).message || '启用失败', 'error')
@@ -536,10 +536,10 @@ const handleEnableGroup = async () => {
 }
 
 const handleDisableGroup = (gid: string) => {
-  showConfirm(`确定要禁用群 ${gid} 的主动回复吗？`, async () => {
+  showConfirm(`确定要禁用会话 ${gid} 的主动回复吗？`, async () => {
     try {
       await disableReplyGroup(gid)
-      notify(`已禁用群 ${gid}`)
+      notify(`已禁用会话 ${gid}`)
       loadManage()
     } catch (e: unknown) {
       notify((e as Error).message || '禁用失败', 'error')
@@ -548,10 +548,10 @@ const handleDisableGroup = (gid: string) => {
 }
 
 const handleResetGroup = (gid: string) => {
-  showConfirm(`确定要重置群 ${gid} 的状态吗？`, async () => {
+  showConfirm(`确定要重置会话 ${gid} 的状态吗？`, async () => {
     try {
       await resetReplyGroup(gid)
-      notify(`已重置群 ${gid}`)
+      notify(`已重置会话 ${gid}`)
       loadManage()
     } catch (e: unknown) {
       notify((e as Error).message || '重置失败', 'error')
@@ -562,7 +562,7 @@ const handleResetGroup = (gid: string) => {
 const handleSetWillingness = async (gid: string, willingness: string) => {
   try {
     await setReplyWillingness(gid, willingness)
-    notify(`群 ${gid} 意愿已调整为「${willingnessText(willingness)}」`)
+    notify(`会话 ${gid} 意愿已调整为「${willingnessText(willingness)}」`)
   } catch (e: unknown) {
     notify((e as Error).message || '设置失败', 'error')
     loadManage()

@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 （暂无）
 
+## [1.3.0] - 2026-12-20
+
+**主动回复「群聊」统一改为「会话」，配置项改为可视化选择器。**
+
+### 变更
+
+- 主动回复管理页：「群聊管理」改为「会话管理」；「群ID」「启用群聊」「群聊筛选」「群聊概览」「全部群聊」及空状态、确认/通知文案统一改为「会话」
+- 私聊白名单（`proactive.private_whitelist`）改为用户选择弹窗：从已知会话发送者中勾选，支持搜索与手动补充 ID，不再要求手填逗号列表
+- 用户身份映射（`identity.user_id_aliases`）改为「选择用户身份映射」弹窗：从已知用户中选择原用户与目标用户、支持多组映射与删除，保存格式仍兼容原 JSON
+- 已知用户列表复用宿主 `/api/v1/sessions/senders`，展示昵称、平台与用户 ID
+
+### 说明
+
+- `identity_alias` 选择器需要配套的 AstrBot dashboard（当前线上 AstrBot 4.30.5 已部署）；旧版宿主会回退为原 JSON 文本框，配置格式完全兼容
+
+### Verified
+
+- `npm run build:check` 通过
+- `npm run test:run`：**64 passed**
+- 守卫测试：**61/61**
+- AstrBot 4.30.5 dashboard `vite build` 通过（含 `IdentityAliasSelector`）
+
 ## [1.2.0] - 2026-12-20
 
 **侧边栏彩色填充图标（莫奈取色）与图标修复。**
