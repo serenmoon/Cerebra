@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 （暂无）
 
+## [1.2.0] - 2026-12-20
+
+**侧边栏彩色填充图标（莫奈取色）与图标修复。**
+
+### 新增
+
+- 侧边栏图标改为彩色圆角方块 + 白色图标，使用莫奈风格 tonal palette（按当前主题主色取色，8 色循环）
+- 顶部 Cerebra 品牌图标同步应用彩色填充样式；图标块增加间距、阴影与悬浮动效
+- 新增 `monetPalette.ts` 及其单元测试
+
+### 修复
+
+- 补齐 `mdiBrain` / `mdiStethoscope` 图标注册，修复「大脑状态」「配置体检」侧边栏图标空白
+- 重新构建 `pages/cerebra` 前端产物
+
+### Verified
+
+- `npm run build:check` 通过（TypeScript 检查 + Vite 构建）
+- `npm run test:run`：**64 passed**（4 个测试文件）
+
 ## [1.1.7] - 2026-12-15
 
 **人格自迭代「编辑迭代任务」对话框改版（UI 评审 P0–P2 + 完成度门槛三轮修订，Finish-Gate 最终 PASS）。**

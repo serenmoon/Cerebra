@@ -2,11 +2,15 @@
   <v-app>
     <v-navigation-drawer v-model="drawer" :rail="rail" permanent>
       <v-list-item
-        prepend-icon="mdi-brain"
         title="Cerebra"
         nav
         @click="rail = !rail"
       >
+        <template #prepend>
+          <span class="nav-icon-tile" :style="{ backgroundColor: monetPalette[0] }">
+            <v-icon icon="mdi-brain" size="18" />
+          </span>
+        </template>
         <template #append>
           <v-btn
             :icon="rail ? 'mdi-chevron-right' : 'mdi-chevron-left'"
@@ -20,14 +24,22 @@
 
       <v-list density="compact" nav>
         <v-list-item
-          v-for="item in navItems"
+          v-for="(item, index) in navItems"
           :key="item.to"
           :to="item.to"
-          :prepend-icon="item.icon"
           :title="item.title"
           :value="item.to"
           color="primary"
-        />
+        >
+          <template #prepend>
+            <span
+              class="nav-icon-tile"
+              :style="{ backgroundColor: monetPalette[index] }"
+            >
+              <v-icon :icon="item.icon" size="18" />
+            </span>
+          </template>
+        </v-list-item>
       </v-list>
     </v-navigation-drawer>
 
@@ -79,6 +91,7 @@ import { useRoute } from 'vue-router'
 import { useTheme } from 'vuetify'
 import { storeToRefs } from 'pinia'
 import { useAppStore } from '@/stores'
+import { buildMonetPalette } from '@/utils/monetPalette'
 
 const route = useRoute()
 const appStore = useAppStore()
@@ -113,6 +126,10 @@ const navItems = [
   { to: '/health-check', title: '配置体检', icon: 'mdi-stethoscope' },
   { to: '/hidden-config', title: '隐藏参数', icon: 'mdi-cog-outline' }
 ]
+
+const monetPalette = computed(() =>
+  buildMonetPalette(String(theme.current.value.colors.primary || '#7C4DFF'), navItems.length)
+)
 
 const currentTitle = computed(() => {
   const item = navItems.find(i => i.to === route.path)
@@ -173,6 +190,41 @@ watch(error, (val) => {
 
 .v-navigation-drawer .v-list-item--active .v-icon {
   color: rgb(var(--v-theme-primary)) !important;
+}
+
+.v-navigation-drawer .v-list-item--active .nav-icon-tile .v-icon {
+  color: #fff !important;
+}
+
+.nav-icon-tile {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  margin-inline-end: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.nav-icon-tile .v-icon {
+  color: #fff !important;
+}
+
+.v-navigation-drawer .v-list-item:hover .nav-icon-tile {
+  transform: scale(1.05);
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.18);
+}
+
+.v-navigation-drawer--rail .v-list-item__spacer {
+  display: none;
+}
+
+.v-navigation-drawer--rail .nav-icon-tile {
+  margin-inline-end: 0;
 }
 
 /* 顶栏 */
