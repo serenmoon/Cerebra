@@ -12,16 +12,18 @@
 - ``emotion_user``：机器人对某用户的双驱与好感度，``(user_id, persona_id)`` 唯一。
 """
 
+import json
 import sqlite3
+import time
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from ..core import get_logger
 from .models import SelfState, UserEmotionState
 
 logger = get_logger("emotion.storage")
 
-_SCHEMA_VERSION = 1
+_SCHEMA_VERSION = 2
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS emotion_self (
@@ -52,6 +54,15 @@ CREATE INDEX IF NOT EXISTS idx_emotion_user_last
     ON emotion_user(last_interaction);
 CREATE INDEX IF NOT EXISTS idx_emotion_user_persona
     ON emotion_user(persona_id);
+
+CREATE TABLE IF NOT EXISTS emotion_user_alias_backup (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_user_id TEXT NOT NULL,
+    target_user_id TEXT NOT NULL,
+    persona_id TEXT NOT NULL,
+    state_json TEXT NOT NULL,
+    merged_at REAL NOT NULL
+);
 """
 
 
@@ -245,6 +256,110 @@ class EmotionStorage:
             )
         self._db.commit()
         return cur.rowcount or 0
+
+    def migrate_alias_users(self, aliases: Dict[str, str]) -> int:
+        """按身份映射把历史情绪行并入目标用户。
+
+        配置语义是 ``{源用户ID: 目标用户ID}``。目标行不存在时直接把源行改名为
+        目标；两行都存在时取 ``last_update`` 较新的情绪数值，合并轮次与时间戳。
+        源行在删除前写入 ``emotion_user_alias_backup``，幂等且可人工回溯。
+
+        Args:
+            aliases: 已解析、归一化的用户别名映射。
+
+        Returns:
+            合并的源行数量。
+        """
+        if self._db is None or not aliases:
+            return 0
+
+        merged = 0
+        try:
+            for persona_id in self.list_personas():
+                for source_id, target_id in aliases.items():
+                    source_id = str(source_id).strip()
+                    target_id = str(target_id).strip()
+                    if not source_id or not target_id or source_id == target_id:
+                        continue
+                    source = self.get_user(source_id, persona_id)
+                    if source is None:
+                        continue
+
+                    backup_row = source.to_dict()
+                    self._db.execute(
+                        """
+                        INSERT INTO emotion_user_alias_backup
+                            (source_user_id, target_user_id, persona_id,
+                             state_json, merged_at)
+                        VALUES (?, ?, ?, ?, ?)
+                        """,
+                        (
+                            source_id,
+                            target_id,
+                            persona_id,
+                            json.dumps(backup_row, ensure_ascii=False),
+                            time.time(),
+                        ),
+                    )
+
+                    target = self.get_user(target_id, persona_id)
+                    if target is None:
+                        self._db.execute(
+                            """
+                            UPDATE emotion_user
+                            SET user_id = ?
+                            WHERE user_id = ? AND persona_id = ?
+                            """,
+                            (target_id, source_id, persona_id),
+                        )
+                        merged += 1
+                        continue
+
+                    # 同一人的两份状态：数值以最近一次更新为准，累计轮次取并集。
+                    newer = source if source.last_update > target.last_update else target
+                    self._db.execute(
+                        """
+                        UPDATE emotion_user SET
+                            base_libido = ?,
+                            base_aggression = ?,
+                            current_libido = ?,
+                            current_aggression = ?,
+                            affection = ?,
+                            turn_count = ?,
+                            last_interaction = ?,
+                            last_update = ?,
+                            idle_triggered = ?
+                        WHERE user_id = ? AND persona_id = ?
+                        """,
+                        (
+                            newer.base_libido,
+                            newer.base_aggression,
+                            newer.current_libido,
+                            newer.current_aggression,
+                            newer.affection,
+                            int(source.turn_count) + int(target.turn_count),
+                            max(source.last_interaction, target.last_interaction),
+                            max(source.last_update, target.last_update),
+                            1
+                            if (source.idle_triggered or target.idle_triggered)
+                            else 0,
+                            target_id,
+                            persona_id,
+                        ),
+                    )
+                    self._db.execute(
+                        "DELETE FROM emotion_user WHERE user_id = ? AND persona_id = ?",
+                        (source_id, persona_id),
+                    )
+                    merged += 1
+
+            if merged:
+                self._db.commit()
+                logger.info(f"情绪别名合并完成：{merged} 条情绪已并入目标用户")
+        except Exception:
+            self._db.rollback()
+            raise
+        return merged
 
 
 def _row_to_user(row: sqlite3.Row) -> UserEmotionState:

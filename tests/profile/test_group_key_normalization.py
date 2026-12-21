@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from astrbot_plugin_cerebra.cerebra.profile.models import (
+    GroupProfile,
     UserProfile,
     profile_to_dict,
 )
@@ -141,3 +142,55 @@ async def test_listing_shows_each_user_once_with_stale_indexes():
     users = await storage.list_all_users()
 
     assert [user["user_id"] for user in users] == ["u1"]
+
+
+@pytest.mark.asyncio
+async def test_empty_group_profile_migration_removes_index_and_backs_up():
+    old = {"group_id": "", "group_name": ""}
+    storage, kv = _storage(
+        {
+            "persona_index": ["default"],
+            "group_index:default": ["", "-1004358709757"],
+            "group_profile:default:": old,
+            "group_profile:default:-1004358709757": {
+                "group_id": "-1004358709757",
+                "group_name": "柠夏的小窝",
+            },
+        }
+    )
+
+    assert await storage.migrate_empty_group_profiles() == 1
+
+    assert kv.data["group_index:default"] == ["-1004358709757"]
+    assert "group_profile:default:" not in kv.data
+    assert kv.data["group_profile_backup:default:__empty__"] == old
+    assert await storage.migrate_empty_group_profiles() == 0
+
+
+@pytest.mark.asyncio
+async def test_save_group_profile_ignores_empty_group_id():
+    storage, kv = _storage({"persona_index": ["default"]})
+
+    await storage.save_group_profile(GroupProfile(group_id=""))
+    await storage.save_group_profile(GroupProfile(group_id="  "))
+
+    assert "group_profile:default:" not in kv.data
+    assert "group_index:default" not in kv.data
+
+
+@pytest.mark.asyncio
+async def test_list_groups_skips_blank_index_entries():
+    storage, _ = _storage(
+        {
+            "group_index:default": ["", "-1004358709757"],
+            "group_profile:default:": {"group_id": "", "group_name": ""},
+            "group_profile:default:-1004358709757": {
+                "group_id": "-1004358709757",
+                "group_name": "柠夏的小窝",
+            },
+        }
+    )
+
+    groups = await storage.list_groups()
+
+    assert groups == [{"group_id": "-1004358709757", "group_name": "柠夏的小窝"}]

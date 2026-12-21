@@ -57,6 +57,21 @@ export interface RetrievalDebugResult {
   vector: RetrievalDebugHit[]
   keyword: RetrievalDebugHit[]
   fused: RetrievalDebugHit[]
+  rerank_enabled?: boolean
+  reranked?: RetrievalDebugHit[]
+  rerank?: {
+    enabled?: boolean
+    status?: string
+    provider_id?: string
+    candidates?: number
+    top_k?: number
+    returned?: number
+    error?: string
+    threshold?: number
+    best_score?: number
+    worst_score?: number
+    below_threshold?: number
+  }
   fts: { available: boolean; memory_rows?: number; error?: string; note?: string }
 }
 

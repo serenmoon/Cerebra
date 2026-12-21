@@ -43,6 +43,8 @@ class L2MemoryConfig:
     top_k: int = 10
     relevance_threshold: float = 0.3
     enable_hybrid_retrieval: bool = True
+    rerank_enable: bool = False
+    rerank_provider: str = ""
 
 
 @dataclass
@@ -331,6 +333,27 @@ class HiddenConfig:
         metadata={
             "description": "全局共享记忆（scope=global）的 RRF 融合分降权系数，1 表示不降权",
             "group": "L2 记忆",
+        },
+    )
+    l2_rerank_candidate_top_k: int = field(
+        default=20,
+        metadata={
+            "description": "启用重排序时送入 Rerank Provider 的融合候选数（不小于 top_k）",
+            "group": "L2 重排序",
+        },
+    )
+    l2_rerank_timeout_ms: int = field(
+        default=2500,
+        metadata={
+            "description": "Rerank 调用超时(ms)，超时后回退 RRF 顺序",
+            "group": "L2 重排序",
+        },
+    )
+    l2_rerank_score_threshold: float = field(
+        default=0.0,
+        metadata={
+            "description": "重排序分数阈值，低于该分数的候选过滤掉；0 表示不过滤",
+            "group": "L2 重排序",
         },
     )
     l2_enable_hit_reinforcement: bool = field(

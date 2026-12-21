@@ -219,6 +219,14 @@ class ProfileStorage(Component):
         if not self._is_available:
             return
 
+        group_id = str(profile.group_id or "").strip()
+        if not group_id:
+            # 私聊或未知来源没有群 ID，不应生成空的群聊画像。
+            logger.debug("跳过无 group_id 的群聊画像保存")
+            return
+        if group_id != profile.group_id:
+            profile.group_id = group_id
+
         if increment_version:
             profile.version += 1
 
@@ -421,6 +429,13 @@ class ProfileStorage(Component):
 
         try:
             group_ids = await self._storage.get_kv_data(index_key, [])
+            group_ids = list(
+                dict.fromkeys(
+                    str(gid).strip()
+                    for gid in (group_ids or [])
+                    if str(gid or "").strip()
+                )
+            )
 
             if not group_ids:
                 return []
@@ -577,6 +592,7 @@ class ProfileStorage(Component):
 
     async def _run_profile_migrations(self) -> None:
         await self.migrate_empty_group_keys()
+        await self.migrate_empty_group_profiles()
         await self.migrate_alias_profiles()
 
     async def migrate_alias_profiles(self) -> int:
@@ -695,6 +711,51 @@ class ProfileStorage(Component):
         if merged_count:
             logger.info(f"画像键归一化完成：合并 {merged_count} 条空 group 画像")
         return merged_count
+
+    async def migrate_empty_group_profiles(self) -> int:
+        """清理历史遗留的空 group_id 群聊画像。
+
+        L1 总结路径曾对私聊传入空 ``group_id``，从而在 ``group_index`` 中留下
+        空条目并写出 ``group_profile:<persona>:``。这不是真实群聊，不应出现在
+        群聊画像列表里；这里从索引移除，备份画像后删除该空键。
+
+        Returns:
+            清理的 persona 数量。
+        """
+        cleaned = 0
+        for persona_id in await self._get_known_personas():
+            index_key = f"group_index:{persona_id}"
+            group_ids = list(
+                await self._storage.get_kv_data(index_key, []) or []
+            )
+            has_empty_index = any(not str(gid or "").strip() for gid in group_ids)
+            empty_profile_key = f"group_profile:{persona_id}:"
+            empty_profile = await self._storage.get_kv_data(
+                empty_profile_key, None
+            )
+            if not has_empty_index and not empty_profile:
+                continue
+
+            if empty_profile:
+                await self._storage.put_kv_data(
+                    f"group_profile_backup:{persona_id}:__empty__",
+                    empty_profile,
+                )
+                await self._storage.delete_kv_data(empty_profile_key)
+
+            cleaned_ids = list(
+                dict.fromkeys(
+                    str(gid).strip()
+                    for gid in group_ids
+                    if str(gid or "").strip()
+                )
+            )
+            await self._storage.put_kv_data(index_key, cleaned_ids)
+            cleaned += 1
+
+        if cleaned:
+            logger.info(f"群聊画像空 group_id 清理完成：{cleaned} 个 persona")
+        return cleaned
 
     async def delete_user_profile(
         self, user_id: str, group_id: str = "default", persona_id: str = "default"

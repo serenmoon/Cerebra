@@ -626,7 +626,58 @@
             </v-col>
           </v-row>
 
-          <v-row class="mt-4" v-else>
+          <v-row class="mt-4" v-if="debugResult && debugResult.rerank_enabled">
+            <v-col cols="12">
+              <v-card color="surface" variant="flat" class="iris-card">
+                <v-card-title class="d-flex align-center iris-section-title">
+                  <v-icon icon="mdi-swap-vertical" color="primary" class="mr-2" />
+                  重排序结果
+                  <v-spacer />
+                  <v-chip
+                    size="small"
+                    :color="debugResult.rerank?.status === 'ok' ? 'primary' : 'warning'"
+                    variant="tonal"
+                  >
+                    {{ debugResult.rerank?.status || 'unknown' }}
+                  </v-chip>
+                </v-card-title>
+                <v-card-text>
+                  <div class="text-caption text-medium-emphasis mb-2">
+                    Provider: {{ debugResult.rerank?.provider_id || '未配置' }}
+                    · 候选 {{ debugResult.rerank?.candidates ?? '-' }}
+                    <template v-if="debugResult.rerank?.returned != null">
+                      · 返回 {{ debugResult.rerank.returned }}
+                    </template>
+                    <template v-if="debugResult.rerank?.error">
+                      · {{ debugResult.rerank.error }}
+                    </template>
+                  </div>
+                  <div v-if="!debugResult.reranked?.length" class="iris-empty-state">
+                    <v-icon icon="mdi-swap-vertical" size="40" />
+                    <div class="iris-empty-state__desc">无重排结果</div>
+                  </div>
+                  <v-card
+                    v-for="(hit, i) in debugResult.reranked"
+                    :key="`r-${hit.id}`"
+                    variant="outlined"
+                    class="mb-2 iris-card"
+                  >
+                    <v-card-text class="py-2">
+                      <div class="d-flex align-center mb-1">
+                        <v-chip size="x-small" color="primary" variant="tonal" class="mr-2">#{{ i + 1 }}</v-chip>
+                        <span class="text-caption font-weight-medium">{{ hit.score.toFixed(4) }}</span>
+                        <v-spacer />
+                        <span class="text-caption text-medium-emphasis">{{ shortId(hit.id) }}</span>
+                      </div>
+                      <div class="text-body-2 text-wrap">{{ hit.content }}</div>
+                    </v-card-text>
+                  </v-card>
+                </v-card-text>
+              </v-card>
+            </v-col>
+          </v-row>
+
+          <v-row class="mt-4" v-if="!debugResult">
             <v-col cols="12">
               <v-card color="surface" variant="flat" class="iris-card">
                 <v-card-text>

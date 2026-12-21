@@ -206,6 +206,19 @@
         "default": true,
         "description": "启用混合检索",
         "hint": "同时使用向量语义与关键词（BM25/FTS5）双路召回并以 RRF 融合排序，提升专名、术语、数字等关键词的召回率"
+      },
+      "rerank_enable": {
+        "type": "bool",
+        "default": false,
+        "description": "启用重排序模型",
+        "hint": "在检索融合后使用 AstrBot 的 Rerank Provider 对候选记忆重新打分排序，提升相关记忆的排序质量；需先在 AstrBot 中配置 Rerank Provider"
+      },
+      "rerank_provider": {
+        "type": "string",
+        "default": "",
+        "description": "重排序 Provider",
+        "hint": "选择用于记忆重排序的 Rerank Provider；留空自动使用第一个可用的 Rerank Provider",
+        "_special": "select_provider_rerank"
       }
     }
   },

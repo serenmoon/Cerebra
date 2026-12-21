@@ -46,6 +46,7 @@ class EmotionComponent(Component):
         self._storage: Optional[EmotionStorage] = None
         self._adjuster: Optional[UnconsciousAdjuster] = None
         self._config = None
+        self._last_alias_raw: Optional[str] = None
 
     @property
     def name(self) -> str:
@@ -73,6 +74,7 @@ class EmotionComponent(Component):
 
             self._storage = EmotionStorage(persist_dir / "emotion.db")
             self._storage.init_schema()
+            self._sync_identity_aliases(force=True)
 
             self._adjuster = UnconsciousAdjuster(
                 llm_manager=None,  # 延迟到调用时再取，避免初始化顺序依赖
@@ -275,6 +277,7 @@ class EmotionComponent(Component):
         if not self._is_available or self._storage is None:
             return {"users": 0, "self": 0}
 
+        self._sync_identity_aliases()
         duration = float(self._config.get("emotion.decay_hours", 2.0))
         now = time.time()
         changed_users = 0
@@ -353,6 +356,7 @@ class EmotionComponent(Component):
         """汇总统计，供面板展示。"""
         if not self._is_available or self._storage is None:
             return {"available": False}
+        self._sync_identity_aliases()
         users = self._storage.list_users(persona_id)
         return {
             "available": True,
@@ -377,6 +381,7 @@ class EmotionComponent(Component):
         """
         if not self._is_available or self._storage is None:
             return []
+        self._sync_identity_aliases()
         try:
             users = self._storage.list_users(persona_id)
         except Exception as exc:
@@ -412,6 +417,30 @@ class EmotionComponent(Component):
             return self._storage.list_personas()
         except Exception:
             return []
+
+    def _sync_identity_aliases(self, force: bool = False) -> None:
+        """配置里的用户身份映射变更时，把历史情绪行并入目标用户。
+
+        映射只影响新消息的 user_id 解析；旧情绪行仍可能以源用户 ID 存在。
+        这里按配置文本做幂等同步，使面板「大脑状态」不把同一人显示成两个用户。
+        合并失败不影响情绪功能，下次读取会再次尝试。
+        """
+        if self._storage is None:
+            return
+        try:
+            from ..config import get_config
+            from ..identity import parse_user_id_aliases
+
+            raw = get_config().get("identity.user_id_aliases", "")
+            raw_text = str(raw or "")
+            if not force and raw_text == self._last_alias_raw:
+                return
+            aliases = parse_user_id_aliases(raw)
+            if aliases:
+                self._storage.migrate_alias_users(aliases)
+            self._last_alias_raw = raw_text
+        except Exception as exc:
+            logger.warning(f"情绪别名合并失败（不影响使用）：{exc}")
 
     # ------------------------------------------------------------------
     # 内部

@@ -27,6 +27,7 @@ from ..core import Component, get_logger, InitMode
 from ..config import get_config
 from ..utils import atomic_write_json
 from .models import MemoryEntry, MemorySearchResult
+from .reranker import MemoryReranker
 
 logger = get_logger("l2_memory.adapter")
 
@@ -156,6 +157,7 @@ class L2MemoryAdapter(Component):
         self._persist_dir: Optional[Path] = None
         self._persona_id = persona_id
         self._context = context
+        self._reranker = MemoryReranker(context)
         self._free_list: List[int] = []
         self._fts_ok = False
         self._dirty = False
@@ -1359,6 +1361,7 @@ class L2MemoryAdapter(Component):
         config = get_config()
         timeout_ms = config.get("l2_timeout_ms")
         timeout_sec = timeout_ms / 1000.0
+        candidate_k = self._rerank_pool_k(top_k, config)
 
         async def _embed_and_search():
             # embedding 经 provider 可能走外部 API，与 FAISS 检索一并纳入超时，
@@ -1369,18 +1372,24 @@ class L2MemoryAdapter(Component):
             return await loop.run_in_executor(
                 None,
                 lambda: self._search_with_vector(
-                    vector_np, group_id, top_k, persona_id, user_id
+                    vector_np, group_id, candidate_k, persona_id, user_id
                 ),
             )
 
         try:
-            return await asyncio.wait_for(_embed_and_search(), timeout=timeout_sec)
+            results = await asyncio.wait_for(
+                _embed_and_search(), timeout=timeout_sec
+            )
         except asyncio.TimeoutError:
             logger.warning(f"L2 记忆检索超时（{timeout_sec}s），跳过")
             return []
         except Exception as e:
             logger.error(f"L2 记忆检索失败：{e}", exc_info=True)
             return []
+        if self._rerank_enabled(config):
+            results, _ = await self._apply_rerank(query, results, top_k, config)
+            return results
+        return results[:top_k]
 
     def _search_with_vector(
         self,
@@ -1639,6 +1648,78 @@ class L2MemoryAdapter(Component):
             for rid, score in ordered
         ]
 
+    @staticmethod
+    def _rerank_enabled(config: Any) -> bool:
+        try:
+            return bool(config.get("l2_memory.rerank_enable", False))
+        except Exception:
+            return False
+
+    @classmethod
+    def _rerank_pool_k(cls, top_k: int, config: Any) -> int:
+        """重排序开启时，先多召回一些候选供 Rerank 重排。"""
+        top_k = max(1, int(top_k))
+        if not cls._rerank_enabled(config):
+            return top_k
+        try:
+            candidate_k = int(config.get("l2_rerank_candidate_top_k", 20))
+        except (TypeError, ValueError):
+            candidate_k = 20
+        return max(top_k, max(1, candidate_k))
+
+    @staticmethod
+    def _rerank_runtime_config(config: Any) -> Dict[str, Any]:
+        """读取重排序运行时参数，非法值回退默认，避免配置错导致检索异常。"""
+        provider_id = ""
+        timeout_ms = 2500
+        score_threshold = 0.0
+        try:
+            provider_id = str(config.get("l2_memory.rerank_provider", "") or "").strip()
+        except Exception:
+            pass
+        try:
+            timeout_ms = max(100, int(config.get("l2_rerank_timeout_ms", 2500)))
+        except (TypeError, ValueError):
+            pass
+        try:
+            score_threshold = max(
+                0.0, float(config.get("l2_rerank_score_threshold", 0.0) or 0.0)
+            )
+        except (TypeError, ValueError):
+            pass
+        return {
+            "provider_id": provider_id,
+            "timeout_ms": timeout_ms,
+            "score_threshold": score_threshold,
+        }
+
+    async def _apply_rerank(
+        self,
+        query: str,
+        fused: List[MemorySearchResult],
+        top_k: int,
+        config: Any,
+    ) -> tuple[List[MemorySearchResult], Dict[str, Any]]:
+        """对融合候选执行重排序，并按全局降权策略输出最终结果。
+
+        返回 ``(results, meta)``。重排序失败时 meta.status 非 ok，调用方拿到的
+        是按原融合顺序（已经过全局降权）截断的结果，检索行为与未加重排序一致。
+        """
+        params = self._rerank_runtime_config(config)
+        reranked, meta = await self._reranker.rerank(
+            query,
+            fused,
+            top_k,
+            provider_id=params["provider_id"],
+            timeout_ms=params["timeout_ms"],
+            score_threshold=params["score_threshold"],
+        )
+        if meta.get("status") == "ok":
+            reranked = self._apply_global_demotion(reranked)[:top_k]
+        else:
+            reranked = self._apply_global_demotion(fused)[:top_k]
+        return reranked, meta
+
     async def retrieve_hybrid(
         self,
         query: str,
@@ -1666,6 +1747,7 @@ class L2MemoryAdapter(Component):
         rrf_k = max(1, int(config.get("l2_hybrid_rrf_k", 60)))
         pool_factor = max(1, int(config.get("l2_hybrid_keyword_pool_factor", 3)))
         fts_debug = bool(config.get("l2_hybrid_enable_fts_debug", False))
+        candidate_k = self._rerank_pool_k(top_k, config)
 
         async def _vector_path() -> List[MemorySearchResult]:
             vectors = await self._embed([query])
@@ -1674,7 +1756,7 @@ class L2MemoryAdapter(Component):
             results = await loop.run_in_executor(
                 None,
                 lambda: self._search_with_vector(
-                    vector_np, group_id, top_k, persona_id, user_id
+                    vector_np, group_id, candidate_k, persona_id, user_id
                 ),
             )
             if relevance_threshold > 0:
@@ -1686,7 +1768,7 @@ class L2MemoryAdapter(Component):
             return await loop.run_in_executor(
                 None,
                 lambda: self._search_with_keyword(
-                    query, group_id, top_k * pool_factor, persona_id, user_id
+                    query, group_id, candidate_k * pool_factor, persona_id, user_id
                 ),
             )
 
@@ -1727,14 +1809,25 @@ class L2MemoryAdapter(Component):
                 f"关键词路({len(keyword_results)}): {kw_ids}"
             )
 
-        fused = self._rrf_fuse(vector_results, keyword_results, rrf_k, top_k)
-        fused = self._apply_global_demotion(fused)
+        fused = self._rrf_fuse(vector_results, keyword_results, rrf_k, candidate_k)
+        if self._rerank_enabled(config):
+            results, rerank_meta = await self._apply_rerank(
+                query, fused, top_k, config
+            )
+            if fts_debug:
+                logger.info(
+                    f"重排序结果(provider={rerank_meta.get('provider_id')}, "
+                    f"status={rerank_meta.get('status')}): "
+                    f"{[(r.entry.id, round(r.score, 6)) for r in results]}"
+                )
+        else:
+            results = self._apply_global_demotion(fused)[:top_k]
 
         if fts_debug:
             fused_ids = [(r.entry.id, round(r.score, 6)) for r in fused]
             logger.info(f"RRF 融合结果(k={rrf_k}, top_k={top_k}): {fused_ids}")
 
-        return fused
+        return results
 
     def _apply_global_demotion(
         self, results: List[MemorySearchResult]
@@ -1807,8 +1900,10 @@ class L2MemoryAdapter(Component):
         )
         rrf_k = max(1, int(config.get("l2_hybrid_rrf_k", 60)))
         pool_factor = max(1, int(config.get("l2_hybrid_keyword_pool_factor", 3)))
+        candidate_k = self._rerank_pool_k(top_k, config)
         payload["relevance_threshold"] = relevance_threshold
         payload["rrf_k"] = rrf_k
+        payload["rerank_enabled"] = self._rerank_enabled(config)
 
         vector_results: List[MemorySearchResult] = []
         keyword_results: List[MemorySearchResult] = []
@@ -1819,7 +1914,7 @@ class L2MemoryAdapter(Component):
             raw_vector = await loop.run_in_executor(
                 None,
                 lambda: self._search_with_vector(
-                    vector_np, group_id, top_k, persona_id, user_id
+                    vector_np, group_id, candidate_k, persona_id, user_id
                 ),
             )
             vector_results = raw_vector
@@ -1836,20 +1931,20 @@ class L2MemoryAdapter(Component):
             keyword_results = await asyncio.get_event_loop().run_in_executor(
                 None,
                 lambda: self._search_with_keyword(
-                    query, group_id, top_k * pool_factor, persona_id, user_id
+                    query, group_id, candidate_k * pool_factor, persona_id, user_id
                 ),
             )
         except Exception as e:
             logger.error(f"调试检索关键词路失败：{e}", exc_info=True)
             payload["keyword_error"] = str(e)
 
-        fused = self._rrf_fuse(
+        fused_raw = self._rrf_fuse(
             [r for r in vector_results if r.score >= relevance_threshold],
             keyword_results,
             rrf_k,
-            top_k,
+            candidate_k,
         )
-        fused = self._apply_global_demotion(fused)
+        fused = self._apply_global_demotion(fused_raw)
 
         def _fmt(results: List[MemorySearchResult]) -> List[Dict[str, Any]]:
             return [
@@ -1866,6 +1961,14 @@ class L2MemoryAdapter(Component):
         payload["vector"] = _fmt(vector_results)
         payload["keyword"] = _fmt(keyword_results)
         payload["fused"] = _fmt(fused)
+        if self._rerank_enabled(config):
+            reranked, rerank_meta = await self._apply_rerank(
+                query, fused_raw, top_k, config
+            )
+            payload["rerank"] = rerank_meta
+            payload["reranked"] = _fmt(reranked)
+        else:
+            payload["reranked"] = _fmt(fused[:top_k])
         return payload
 
     def get_fts_status(self) -> Dict[str, Any]:

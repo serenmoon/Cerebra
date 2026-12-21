@@ -30,6 +30,31 @@ def mock_config():
     return config
 
 
+def _rerank_config(**overrides):
+    values = {
+        "l2_memory.enable": True,
+        "l2_timeout_ms": 2000,
+        "l2_similarity_threshold": 0.90,
+        "l2_memory.embedding_source": "provider",
+        "l2_hybrid_rrf_k": 60,
+        "l2_hybrid_keyword_pool_factor": 3,
+        "l2_hybrid_enable_fts_debug": False,
+        "l2_hybrid_global_scope_factor": 0.8,
+        "l2_memory.rerank_enable": True,
+        "l2_memory.rerank_provider": "rerank-test",
+        "l2_rerank_candidate_top_k": 20,
+        "l2_rerank_timeout_ms": 1500,
+        "l2_rerank_score_threshold": 0.0,
+    }
+    values.update(overrides)
+    config = Mock()
+    config.get = Mock(
+        side_effect=lambda key, default=None: values.get(key, default)
+    )
+    config.data_dir = Path(tempfile.mkdtemp())
+    return config
+
+
 @pytest.fixture
 def adapter():
     """真实 SQLite + FTS5，FAISS 索引为可控 mock"""
@@ -236,6 +261,109 @@ class TestHybridRetrieve:
 
         ids = [r.entry.id for r in results]
         assert mem_a in ids and mem_b in ids
+
+    @pytest.mark.asyncio
+    async def test_hybrid_rerank_uses_candidate_pool_and_reorders(self, adapter):
+        mems = [
+            await adapter.add_memory(f"重排序候选记忆{i}", metadata={})
+            for i in range(3)
+        ]
+        entries = [await adapter.get_entry_by_id(mid) for mid in mems]
+        vector_hits = [
+            MemorySearchResult(entry=entries[0], score=0.9, distance=0.1),
+            MemorySearchResult(entry=entries[1], score=0.8, distance=0.2),
+            MemorySearchResult(entry=entries[2], score=0.7, distance=0.3),
+        ]
+        adapter._search_with_vector = Mock(return_value=vector_hits)
+        adapter._search_with_keyword = Mock(return_value=[])
+
+        reranked = [
+            MemorySearchResult(entry=entries[2], score=0.96, distance=0.04),
+            MemorySearchResult(entry=entries[0], score=0.61, distance=0.39),
+        ]
+        adapter._reranker.rerank = AsyncMock(
+            return_value=(reranked, {"status": "ok", "provider_id": "rerank-test"})
+        )
+        config = _rerank_config()
+
+        with patch(
+            "astrbot_plugin_cerebra.cerebra.l2_memory.adapter.get_config",
+            return_value=config,
+        ):
+            results = await adapter.retrieve_hybrid(
+                "查询", top_k=2, relevance_threshold=0.0
+            )
+
+        assert [r.entry.id for r in results] == [mems[2], mems[0]]
+        # 候选池：向量路 / 关键词路都应从 top_k 扩大到 20 / 60
+        assert adapter._search_with_vector.call_args[0][2] == 20
+        assert adapter._search_with_keyword.call_args[0][2] == 60
+        kwargs = adapter._reranker.rerank.call_args.kwargs
+        assert kwargs["provider_id"] == "rerank-test"
+        assert kwargs["timeout_ms"] == 1500
+        assert kwargs["score_threshold"] == 0.0
+
+    @pytest.mark.asyncio
+    async def test_hybrid_rerank_failure_falls_back_to_rrf_order(self, adapter):
+        mems = [
+            await adapter.add_memory(f"重排序降级记忆{i}", metadata={})
+            for i in range(3)
+        ]
+        entries = [await adapter.get_entry_by_id(mid) for mid in mems]
+        vector_hits = [
+            MemorySearchResult(entry=entries[i], score=0.9 - i * 0.1, distance=0.1)
+            for i in range(3)
+        ]
+        adapter._search_with_vector = Mock(return_value=vector_hits)
+        adapter._search_with_keyword = Mock(return_value=[])
+        adapter._reranker.rerank = AsyncMock(
+            return_value=([], {"status": "error", "provider_id": "rerank-test"})
+        )
+
+        with patch(
+            "astrbot_plugin_cerebra.cerebra.l2_memory.adapter.get_config",
+            return_value=_rerank_config(),
+        ):
+            results = await adapter.retrieve_hybrid(
+                "查询", top_k=2, relevance_threshold=0.0
+            )
+
+        # 降级后保持 RRF/向量路顺序，而不是返回空
+        assert [r.entry.id for r in results] == [mems[0], mems[1]]
+
+    @pytest.mark.asyncio
+    async def test_retrieve_debug_includes_rerank_payload(self, adapter):
+        mem_a = await adapter.add_memory("重排调试载荷的记忆甲", metadata={})
+        mem_b = await adapter.add_memory("重排调试载荷的记忆乙", metadata={})
+        entry_a = await adapter.get_entry_by_id(mem_a)
+        entry_b = await adapter.get_entry_by_id(mem_b)
+        adapter._search_with_vector = Mock(
+            return_value=[
+                MemorySearchResult(entry=entry_a, score=0.9, distance=0.1),
+                MemorySearchResult(entry=entry_b, score=0.8, distance=0.2),
+            ]
+        )
+        adapter._search_with_keyword = Mock(return_value=[])
+        reranked = [
+            MemorySearchResult(entry=entry_b, score=0.92, distance=0.08),
+            MemorySearchResult(entry=entry_a, score=0.55, distance=0.45),
+        ]
+        adapter._reranker.rerank = AsyncMock(
+            return_value=(
+                reranked,
+                {"status": "ok", "provider_id": "rerank-test"},
+            )
+        )
+
+        with patch(
+            "astrbot_plugin_cerebra.cerebra.l2_memory.adapter.get_config",
+            return_value=_rerank_config(),
+        ):
+            payload = await adapter.retrieve_debug("重排调试", top_k=2)
+
+        assert payload["rerank_enabled"] is True
+        assert payload["rerank"]["status"] == "ok"
+        assert [row["id"] for row in payload["reranked"]] == [mem_b, mem_a]
 
     @pytest.mark.asyncio
     async def test_hybrid_vector_threshold_filters_vector_path(
