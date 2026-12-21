@@ -303,6 +303,16 @@
                       </v-col>
                       <v-col cols="12" sm="6" md="3">
                         <div class="iris-info-row"><span class="iris-info-row__label">上次成功</span><span>{{ formatTime(selectedJob.last_success_at) }}</span></div>
+                        <v-btn
+                          size="small"
+                          class="mt-2"
+                          variant="tonal"
+                          :prepend-icon="showFailedRecords ? 'mdi-filter-remove' : 'mdi-eye-outline'"
+                          :title="showFailedRecords ? '隐藏失败记录' : '显示失败记录'"
+                          @click="showFailedRecords = !showFailedRecords"
+                        >
+                          {{ showFailedRecords ? '隐藏失败记录' : `显示失败记录 (${failedRecordCount})` }}
+                        </v-btn>
                       </v-col>
                     </v-row>
                     <div class="d-flex flex-wrap ga-2 mt-3">
@@ -325,10 +335,10 @@
                     <v-icon icon="mdi-clock-outline" color="primary" />
                     最近运行
                   </v-card-title>
-                  <v-table v-if="runs.length" density="compact" class="iris-table">
+                  <v-table v-if="visibleRuns.length" density="compact" class="iris-table">
                     <thead><tr><th>时间</th><th>触发</th><th>状态</th><th>语料</th><th>Token</th><th>结果</th></tr></thead>
                     <tbody>
-                      <tr v-for="run in runs" :key="run.id">
+                      <tr v-for="run in visibleRuns" :key="run.id">
                         <td>{{ formatTime(run.started_at) }}</td>
                         <td>{{ run.trigger_type === 'manual' ? '手动' : '自动' }}</td>
                         <td><v-chip size="x-small" variant="tonal" :color="run.status === 'success' ? 'success' : run.status === 'failed' ? 'error' : 'info'">{{ run.status }}</v-chip></td>
@@ -338,6 +348,9 @@
                       </tr>
                     </tbody>
                   </v-table>
+                  <div v-else-if="runs.length" class="text-body-2 text-medium-emphasis pa-4">
+                    暂无成功运行记录（已隐藏 {{ failedRunCount }} 条失败记录）
+                  </div>
                   <div v-else class="text-body-2 text-medium-emphasis pa-4">暂无运行记录</div>
                 </v-card>
 
@@ -346,11 +359,11 @@
                     <v-icon icon="mdi-backup-restore" color="primary" />
                     Revision 时间线
                     <v-spacer />
-                    <span class="text-caption text-medium-emphasis">{{ revisions.length }} 个版本</span>
+                    <span class="text-caption text-medium-emphasis">{{ visibleRevisions.length }} 个版本</span>
                   </v-card-title>
                   <v-divider />
-                  <v-expansion-panels v-if="revisions.length" variant="accordion" class="revision-panels pa-2">
-                    <v-expansion-panel v-for="revision in revisions" :key="revision.id">
+                  <v-expansion-panels v-if="visibleRevisions.length" variant="accordion" class="revision-panels pa-2">
+                    <v-expansion-panel v-for="revision in visibleRevisions" :key="revision.id">
                       <v-expansion-panel-title>
                         <div class="d-flex align-center flex-wrap ga-2 w-100 pr-3">
                           <span class="font-weight-medium">v{{ revision.version }}</span>
@@ -402,7 +415,10 @@
                   </v-expansion-panels>
                   <div v-else class="iris-empty-state py-8">
                     <v-icon icon="mdi-backup-restore" size="48" />
-                    <div class="iris-empty-state__title">尚无人格版本</div>
+                    <div class="iris-empty-state__title">{{ revisions.length ? '暂无有效人格版本' : '尚无人格版本' }}</div>
+                    <div v-if="failedRevisionCount" class="text-caption text-medium-emphasis mt-1">
+                      已隐藏 {{ failedRevisionCount }} 条失败版本，可点击「显示失败记录」查看
+                    </div>
                   </div>
                 </v-card>
               </template>
@@ -1238,6 +1254,7 @@ const { status, error: componentError, errorType, refreshState } = useComponentS
 const tab = ref('jobs')
 const loading = ref(false)
 const actionLoading = ref(false)
+const showFailedRecords = ref(false)
 const jobs = ref<EvolutionJob[]>([])
 const personas = ref<EvolutionPersona[]>([])
 const personasDegraded = ref(false)
@@ -1247,6 +1264,14 @@ const selectedJobId = ref<number | null>(null)
 const selectedJob = ref<EvolutionJob | null>(null)
 const runs = ref<EvolutionRun[]>([])
 const revisions = ref<EvolutionRevision[]>([])
+const FAILED_REVISION_STATUSES = ['failed_validation', 'publish_failed']
+const failedRunCount = computed(() => runs.value.filter(run => run.status === 'failed').length)
+const failedRevisionCount = computed(() => revisions.value.filter(revision => FAILED_REVISION_STATUSES.includes(revision.status)).length)
+const failedRecordCount = computed(() => failedRunCount.value + failedRevisionCount.value)
+const visibleRuns = computed(() => showFailedRecords.value ? runs.value : runs.value.filter(run => run.status !== 'failed'))
+const visibleRevisions = computed(() => showFailedRecords.value
+  ? revisions.value
+  : revisions.value.filter(revision => !FAILED_REVISION_STATUSES.includes(revision.status)))
 const jobDialog = ref(false)
 const editingJobId = ref<number | null>(null)
 const fullPromptConfirmed = ref(false)

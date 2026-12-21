@@ -45,16 +45,33 @@ class TestRatioCaps:
         assert len(group_counts) == 3
 
     def test_hot_group_not_dominating(self):
-        """高活跃群贡献远超其他群时，占比仍受限（上限对所有群生效）"""
+        """比例上限先保多样性，剩余名额再用优势群补齐到 max_count"""
         samples = _samples({("hot", f"u{i}"): 40 for i in range(5)})
         samples += _samples({("cold", f"v{i}"): 5 for i in range(5)}, start_id=1000)
         selected = stratified_sample(samples, max_count=60)
         hot = sum(1 for s in selected if s["group_id"] == "hot")
         cold = sum(1 for s in selected if s["group_id"] == "cold")
-        # 两个群都受 35%（21 条）上限约束；冷群语料不足时不会用热群补满
-        assert hot == 21
-        assert cold == 21
-        assert len(selected) == 42
+        # 均衡阶段两群各不超过 35%（21 条）；之后冷群剩余 4 条全部纳入，
+        # 仍不足 60 条的部分由热群回填，避免仅因语料集中就只抽到 42 条。
+        assert cold == 25
+        assert hot == 35
+        assert len(selected) == 60
+
+    def test_concentrated_single_user_still_fills_sample(self):
+        """单用户占绝对多数时，不应被 20% 上限饿死到只剩十几条"""
+        samples = _samples(
+            {
+                ("private:telegram", "8495766039"): 117,
+                ("private:webchat", "serenmoon"): 1,
+                ("g1", "cutecona"): 2,
+            }
+        )
+        selected = stratified_sample(samples, max_count=60)
+        assert len(selected) == 60
+        # 小来源仍被保留，优势用户按剩余配额回填
+        assert sum(1 for s in selected if s["user_id"] == "serenmoon") == 1
+        assert sum(1 for s in selected if s["user_id"] == "cutecona") == 2
+        assert sum(1 for s in selected if s["user_id"] == "8495766039") == 57
 
 
 class TestScopeDegeneration:

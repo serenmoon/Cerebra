@@ -134,6 +134,7 @@ class EvolutionJob:
     source_group_ids: List[str] = field(default_factory=list)
     source_user_ids: List[str] = field(default_factory=list)
     include_private: bool = False
+    allow_privacy_failure: bool = False
     edit_mode: str = EditMode.MANAGED_BLOCK.value
     approval_mode: str = ApprovalMode.AUTO.value
     status: str = JobStatus.ACTIVE.value

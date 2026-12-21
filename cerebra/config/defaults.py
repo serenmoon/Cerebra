@@ -1230,11 +1230,17 @@ class HiddenConfig:
     )
     persona_evolution_sample_group_max_ratio: float = field(
         default=0.35,
-        metadata={"description": "均衡抽样多群场景单群占比上限", "group": "人格自迭代"},
+        metadata={
+            "description": "均衡抽样多群场景单群占比软上限（不足 max_count 时按最少优先回填）",
+            "group": "人格自迭代",
+        },
     )
     persona_evolution_sample_user_max_ratio: float = field(
         default=0.20,
-        metadata={"description": "均衡抽样多用户场景单用户占比上限", "group": "人格自迭代"},
+        metadata={
+            "description": "均衡抽样多用户场景单用户占比软上限（不足 max_count 时按最少优先回填）",
+            "group": "人格自迭代",
+        },
     )
     persona_evolution_min_confidence: float = field(
         default=0.65,

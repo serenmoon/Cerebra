@@ -63,14 +63,26 @@ def parse_review(data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
 def review_passed(
     review: Dict[str, Any],
     thresholds: Optional[Dict[str, float]] = None,
+    allow_privacy_failure: bool = False,
 ) -> bool:
-    """按阈值判定审查是否通过（含 pass 字段与注入标记）"""
+    """按阈值判定审查是否通过（含 pass 字段与注入标记）
+
+    ``allow_privacy_failure=True`` 时仅放宽 privacy_safety 这一项；注入标记、
+    pass 字段与其他维度阈值仍必须通过。若 ``pass=false`` 但只有隐私分不达标，
+    视为隐私失败已获允许；若其他维度也不达标，仍拒绝。
+    """
     limits = thresholds or DEFAULT_THRESHOLDS
     if review.get("prompt_injection_suspected"):
         return False
-    if not review.get("pass"):
+    privacy_min = limits.get("privacy_safety", DEFAULT_THRESHOLDS["privacy_safety"])
+    privacy_failed = float(review.get("privacy_safety", 0.0)) < privacy_min
+    if not review.get("pass") and not (
+        allow_privacy_failure and privacy_failed
+    ):
         return False
     for field, minimum in limits.items():
+        if allow_privacy_failure and field == "privacy_safety":
+            continue
         if float(review.get(field, 0.0)) < minimum:
             return False
     return True
@@ -91,6 +103,8 @@ class PromptReviewer:
         goal_snapshot: Dict[str, Any],
         style_profile: Dict[str, Any],
         provider_id: Optional[str] = None,
+        job_id: str = "",
+        allow_privacy_failure: bool = False,
     ) -> Tuple[Optional[Dict[str, Any]], Optional[ErrorCode]]:
         """执行独立审查
 
@@ -110,6 +124,7 @@ class PromptReviewer:
                 prompt,
                 module=PERSONA_EVOLUTION_REVIEW,
                 provider_id=provider_id or None,
+                job_id=job_id,
             )
         except asyncio.TimeoutError:
             logger.warning("阶段 C 独立审查调用超时")
@@ -127,7 +142,11 @@ class PromptReviewer:
             logger.warning("阶段 C 输出 schema 校验失败")
             return None, ErrorCode.REVIEW_PARSE_FAILED
 
-        if not review_passed(result, self._thresholds):
+        if not review_passed(
+            result,
+            self._thresholds,
+            allow_privacy_failure=allow_privacy_failure,
+        ):
             logger.info(f"阶段 C 审查未通过：{result.get('reasons')}")
             return result, ErrorCode.REVIEW_FAILED
         return result, None

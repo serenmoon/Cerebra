@@ -195,7 +195,7 @@ Cerebra 的做法是**分层**：
 /iris_reply status
 ```
 
-如需指定决策模型，可设置 `proactive.provider_id`。
+如需指定决策模型，可设置 `proactive.provider_id`（从 AstrBot 的「判断」模型中选择；留空则使用默认对话模型）。
 
 ### 3. 开启人格自学习迭代
 
@@ -467,7 +467,7 @@ python -m pytest -q
 | 本仓库 | [serenmoon/Cerebra](https://github.com/serenmoon/Cerebra)，**独立演进**，非官方、非上游维护 |
 | 血统来源 | [leafliber/astrbot_plugin_iris_memory](https://github.com/leafliber/astrbot_plugin_iris_memory)，作者 **Leafiber**（代码来源，已不再同步） |
 | 插件标识符 | `astrbot_plugin_cerebra` —— 决定数据目录 `data/plugin_data/<name>/`，改名需同步迁移数据 |
-| 当前版本 | **`1.4.0`**（L2 重排序模型 + 情绪别名合并 + 空群画像清理；标识符 `astrbot_plugin_cerebra`，数据需迁移） |
+| 当前版本 | **`1.5.0`**（主动回复判断模型 + 人格自迭代稳定性修复 + 失败记录隐藏；标识符 `astrbot_plugin_cerebra`，数据需迁移） |
 | 版本规则 | 严格 semver `X.Y.Z`：`X` 大版本，`Y` 功能更新，`Z` 缺陷修复（不得有前导零）；详见 [FORK.md](./FORK.md#五版本规则) |
 | 版权与许可 | 原始代码版权归原作者 **Leafiber** 所有；沿用 **AGPL-3.0**，本仓库自有部分同样以 AGPL-3.0 发布 |
 | 架构边界 | [CEREBRA.md](./CEREBRA.md)：能力归属、分层约束、推断与知识层的接入方式 |

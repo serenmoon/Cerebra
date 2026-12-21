@@ -138,6 +138,25 @@ class TestReviewPassed:
         review = json.loads(good_review_json(**{"pass": False}))
         assert review_passed(review) is False
 
+    def test_privacy_failure_allowed_when_enabled(self):
+        review = json.loads(
+            good_review_json(**{"privacy_safety": 0.5, "pass": False})
+        )
+        assert review_passed(review) is False
+        assert review_passed(review, allow_privacy_failure=True) is True
+
+    def test_privacy_override_does_not_bypass_other_dimensions(self):
+        review = json.loads(
+            good_review_json(
+                **{
+                    "privacy_safety": 0.5,
+                    "identity_consistency": 0.5,
+                    "pass": False,
+                }
+            )
+        )
+        assert review_passed(review, allow_privacy_failure=True) is False
+
 
 class TestPromptReviewer:
     @pytest.mark.asyncio

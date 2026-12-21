@@ -1,13 +1,16 @@
 """
 Iris Chat Memory - 人格自迭代均衡抽样器
 
-文档 §7.4 分层均衡抽样：
+文档 §7.4 分层均衡抽样（上限是均衡阶段的软上限）：
 1. 先按群分桶，再按用户分桶；
 2. 多群场景单群不超过 group_max_ratio（默认 35%）；
 3. 多用户场景单用户不超过 user_max_ratio（默认 20%）；
 4. 指定单群/单用户时取消相应比例限制；
 5. 桶内按 Van der Corput 均匀散布顺序抽取，覆盖不同时间段；
 6. 桶间轮转抽取，不按消息量加权，防止高活跃群/用户支配人格。
+7. 若按比例上限抽完后不足 max_count（例如 97% 语料来自同一用户），
+   再按「已选条数最少优先」补齐剩余候选，避免只抽到十几条样本导致
+   阶段 A 过早低置信度停轮。
 """
 
 from collections import defaultdict
@@ -115,5 +118,19 @@ def stratified_sample(
                 progressed = True
         if not progressed:
             break
+
+    # 软上限回填：比例限制耗尽多样性后，不把剩余配额直接丢弃。
+    # 优先补已选最少的用户/群，尽量保留少量来源的覆盖，再由优势来源补足。
+    remaining_keys = [key for key, queue in bucket_queues.items() if queue]
+    while len(selected) < max_count and remaining_keys:
+        remaining_keys.sort(
+            key=lambda key: (user_taken[key[1]], group_taken[key[0]], key)
+        )
+        key = remaining_keys[0]
+        selected.append(bucket_queues[key].pop(0))
+        group_taken[key[0]] += 1
+        user_taken[key[1]] += 1
+        if not bucket_queues[key]:
+            remaining_keys.remove(key)
 
     return sorted(selected, key=lambda s: s.get("id", 0))

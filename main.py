@@ -806,10 +806,31 @@ class IrisMemoryPlugin(Star):
             logger.debug(f"Iris Reply: trigger rate-limited for group {group_id}")
             return
 
-        provider_id = self._reply_config.provider_id
-        if not provider_id:
-            provider_id = await self._get_provider_id(event)
-            if not provider_id:
+        configured_provider_id = self._reply_config.provider_id
+        decision_provider_id = configured_provider_id
+        llm_manager = getattr(self, "_llm_manager", None)
+        try:
+            is_decision_provider = bool(
+                configured_provider_id
+                and llm_manager
+                and llm_manager.provider_kind(configured_provider_id) == "decision"
+            )
+        except Exception:
+            is_decision_provider = False
+
+        if is_decision_provider:
+            # 判断模型只做结构化决策；实际回复仍走默认对话 Provider。
+            chat_provider_id = await self._get_provider_id(event) or ""
+            if not chat_provider_id:
+                logger.error(
+                    f"Iris Reply: failed to get chat provider ID for group {group_id}"
+                )
+                return
+        else:
+            if not decision_provider_id:
+                decision_provider_id = await self._get_provider_id(event) or ""
+            chat_provider_id = decision_provider_id
+            if not decision_provider_id:
                 logger.error(f"Iris Reply: failed to get provider ID for group {group_id}")
                 return
 
@@ -831,15 +852,16 @@ class IrisMemoryPlugin(Star):
 
         event.set_extra("iris_decision", {
             "motive": motive,
-            "provider_id": provider_id,
+            "provider_id": decision_provider_id,
+            "chat_provider_id": chat_provider_id,
             "event_id": event_id,
             "ticket_id": ticket.ticket_id if ticket else "",
         })
 
         event.is_at_or_wake_command = True
         event.is_wake = True
-        if provider_id:
-            event.set_extra("selected_provider", provider_id)
+        if chat_provider_id:
+            event.set_extra("selected_provider", chat_provider_id)
         self._tool_ctx.set_context(group_id)
         logger.info(
             f"Iris Reply: {motive} candidate activated for group {group_id}, deferred to on_llm_request"
@@ -1013,6 +1035,7 @@ class IrisMemoryPlugin(Star):
 
         motive = info.get("motive", "")
         provider_id = info.get("provider_id", "")
+        chat_provider_id = info.get("chat_provider_id") or provider_id
         ticket_id = str(info.get("ticket_id") or "")
         event_id = str(info.get("event_id") or "")
         registry = getattr(self, "_decision_tickets", None)
@@ -1156,7 +1179,7 @@ class IrisMemoryPlugin(Star):
         self._release_decision_ticket(group_id, ticket_id)
 
         event.set_extra("iris_mode", motive)
-        event.set_extra("iris_llm_provider_id", provider_id)
+        event.set_extra("iris_llm_provider_id", chat_provider_id)
         event.set_extra("iris_decision_obs", decision.observation)
 
         hint = SPEAK_HINTS.get(motive, SPEAK_HINTS["chime_in"])

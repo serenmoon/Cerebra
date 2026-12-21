@@ -24,6 +24,11 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ..config import get_config
 from ..core import get_component_manager, get_logger
+from ..llm_modules import (
+    PERSONA_EVOLUTION_ANALYSIS,
+    PERSONA_EVOLUTION_GENERATE,
+    PERSONA_EVOLUTION_REVIEW,
+)
 from .analyzer import StyleAnalyzer
 from .generator import CandidateGenerator
 from .goals import build_goal_snapshot
@@ -44,6 +49,7 @@ from .publisher import (
     PersonaPublisher,
     append_managed_block,
     persona_hash,
+    splice_managed_block,
     split_managed_block,
 )
 from .reviewer import PromptReviewer
@@ -81,6 +87,8 @@ class PersonaEvolutionService:
         self._scan_lock = asyncio.Lock()
         self._retry_attempts: Dict[int, int] = {}
         self._retry_tasks: Dict[int, asyncio.Task] = {}
+        # run_id -> (LLM call log job_id 标签, LLMManager)，用于收尾时汇总每阶段 Token
+        self._run_usage_contexts: Dict[int, Tuple[str, Any]] = {}
 
     # ------------------------------------------------------------------
     # 配置与依赖解析
@@ -242,6 +250,7 @@ class PersonaEvolutionService:
             )
         )
         result["run_id"] = run_id
+        run_tag = f"persona_evolution:job{job.id}:run{run_id}"
 
         def fail(code: ErrorCode, message: str) -> Dict[str, Any]:
             result["error_code"] = code.value
@@ -374,6 +383,7 @@ class PersonaEvolutionService:
             llm_manager = self._get_llm_manager()
             if llm_manager is None:
                 return fail(ErrorCode.PROVIDER_ERROR, "LLMManager 不可用")
+            self._run_usage_contexts[run_id] = (run_tag, llm_manager)
 
             goal_snapshot = build_goal_snapshot(job.goal_preset_id, job.custom_goal)
 
@@ -386,6 +396,7 @@ class PersonaEvolutionService:
                 corpus_texts,
                 str(goal_snapshot.get("text") or ""),
                 provider_id=job.provider_id or None,
+                job_id=run_tag,
             )
             if a_err is not None:
                 return self._handle_stage_failure(
@@ -410,6 +421,7 @@ class PersonaEvolutionService:
                 ),
                 full_max_length=int(self._cfg("persona_evolution_full_max_length", 20000)),
                 provider_id=job.provider_id or None,
+                job_id=run_tag,
             )
             if b_err is not None:
                 return self._handle_stage_failure(
@@ -417,6 +429,13 @@ class PersonaEvolutionService:
                 )
 
             candidate_prompt = generation["candidate_prompt"]
+            if job.edit_mode == EditMode.MANAGED_BLOCK.value:
+                # 受控模式只接受区块内改写；末尾换行/区块外空白由基线决定，
+                # 避免 LLM 输出微小空白差异触发 block_outside_modified。
+                candidate_prompt = splice_managed_block(
+                    effective_base, candidate_prompt
+                )
+                generation["candidate_prompt"] = candidate_prompt
 
             # ---- 阶段 C：完整人格独立审查（仅 full_prompt）----
             review_dict: Dict[str, Any] = {}
@@ -429,6 +448,10 @@ class PersonaEvolutionService:
                     goal_snapshot=goal_snapshot,
                     style_profile=profile,
                     provider_id=job.reviewer_provider_id or job.provider_id or None,
+                    job_id=run_tag,
+                    allow_privacy_failure=bool(
+                        getattr(job, "allow_privacy_failure", False)
+                    ),
                 )
                 review_dict = review or {}
                 if c_err is not None:
@@ -549,9 +572,19 @@ class PersonaEvolutionService:
             self._finish_run(run_id, RunStatus.FAILED, code.value, message)
             return result
         if code == ErrorCode.ANALYSIS_LOW_CONFIDENCE:
-            # 低置信度是良性停轮：不推进游标，不计熔断
+            # 低置信度是良性停轮：不计熔断，但推进本批游标，避免同一批
+            # 语料在后续每小时扫描中被反复分析、反复失败。
+            try:
+                run = self._storage.get_run(run_id)
+                cursor = int(getattr(run, "sample_cursor_to", 0) or 0)
+                if cursor > job.last_sample_cursor:
+                    self._storage.update_job(
+                        job.id, {"last_sample_cursor": cursor}
+                    )
+            except Exception as exc:
+                logger.warning(f"低置信度停轮推进游标失败：{exc}")
             result["error_code"] = code.value
-            result["message"] = f"{stage}置信度不足，停止本轮"
+            result["message"] = f"{stage}置信度不足，停止本轮（本批语料已标记处理）"
             self._finish_run(
                 run_id, RunStatus.FAILED, code.value, "置信度低于阈值，停止本轮"
             )
@@ -1269,14 +1302,54 @@ class PersonaEvolutionService:
     ) -> None:
         """收尾 Run 记录（永不抛出）"""
         try:
-            self._storage.update_run(
-                run_id,
-                {
-                    "status": status.value,
-                    "finished_at": time.time(),
-                    "error_code": error_code,
-                    "error_message": error_message,
-                },
-            )
+            fields: Dict[str, Any] = {
+                "status": status.value,
+                "finished_at": time.time(),
+                "error_code": error_code,
+                "error_message": error_message,
+            }
+            fields.update(self._collect_run_tokens(run_id))
+            self._storage.update_run(run_id, fields)
         except Exception as e:
             logger.warning(f"Run {run_id} 收尾写库失败：{e}")
+
+    def _collect_run_tokens(self, run_id: int) -> Dict[str, int]:
+        """从最近 LLM 调用日志按 job_id 标签汇总各阶段 Token（含失败阶段）。"""
+        context = self._run_usage_contexts.pop(run_id, None)
+        if not context:
+            return {}
+        tag, llm_manager = context
+        getter = getattr(llm_manager, "get_recent_call_logs", None)
+        if not callable(getter):
+            return {}
+        try:
+            logs = getter(limit=1000) or []
+        except Exception as exc:
+            logger.debug(f"读取 LLM 调用日志汇总 Token 失败：{exc}")
+            return {}
+
+        key_by_module = {
+            PERSONA_EVOLUTION_ANALYSIS: "analysis_tokens",
+            PERSONA_EVOLUTION_GENERATE: "generation_tokens",
+            PERSONA_EVOLUTION_REVIEW: "review_tokens",
+        }
+        totals = {
+            "analysis_tokens": 0,
+            "generation_tokens": 0,
+            "review_tokens": 0,
+        }
+        for log in logs:
+            if not isinstance(log, dict) or log.get("job_id") != tag:
+                continue
+            key = key_by_module.get(str(log.get("module") or ""))
+            if key is None:
+                continue
+            try:
+                tokens = int(log.get("input_tokens") or 0) + int(
+                    log.get("output_tokens") or 0
+                )
+            except (TypeError, ValueError):
+                tokens = 0
+            if tokens > 0:
+                totals[key] += tokens
+        return totals if any(totals.values()) else {}

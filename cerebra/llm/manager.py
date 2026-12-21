@@ -942,6 +942,46 @@ class LLMManager(Component):
             )
         return self._backend
 
+    def provider_kind(self, provider_id: str) -> str:
+        """返回 Provider 类型：``chat`` / ``decision`` / ``unknown``。
+
+        兼容没有该能力的自定义/旧后端：默认按对话 Provider 处理。
+        """
+        if self._backend is None:
+            return "unknown"
+        getter = getattr(self._backend, "provider_kind", None)
+        if not callable(getter):
+            return "chat" if provider_id else "unknown"
+        try:
+            return str(getter(provider_id) or "unknown")
+        except Exception:
+            return "unknown"
+
+    async def ask_decision(
+        self,
+        questions: Dict[str, Any],
+        state: Any = None,
+        *,
+        provider_id: str = "",
+        timeout: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        """调用 AstrBot「判断」Provider，返回归一化的结构化答案。
+
+        ``questions`` 为普通 dict 规格（type=choice/boolean/score），宿主对象
+        构造与结果转换集中在 ``AstrBotInferenceBackend`` 内。
+        """
+        backend = self._require_backend()
+        asker = getattr(backend, "ask_decision", None)
+        if not callable(asker):
+            raise RuntimeError("当前推断后端不支持判断模型")
+        if not provider_id:
+            raise RuntimeError("未配置判断模型 Provider")
+        timeout_sec = self._resolve_call_timeout(timeout) if timeout is not None else None
+        return await self._call_with_timeout(
+            asker(provider_id=provider_id, questions=questions, state=state),
+            timeout_sec,
+        )
+
     def _truncate_text(self, text: str, max_length: int) -> str:
         """截断文本
 

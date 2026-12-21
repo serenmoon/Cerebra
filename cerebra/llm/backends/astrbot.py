@@ -72,6 +72,122 @@ class AstrBotInferenceBackend:
             logger.debug(f"获取 Provider 实例失败：{exc}")
         return None
 
+    def provider_kind(self, provider_id: str) -> str:
+        """区分宿主 Provider 类型：``chat`` / ``decision`` / ``unknown``。
+
+        判断模型（AstrBot「判断」分类）实现 ``ask`` 而不实现 ``text_chat``；
+        普通对话 Provider 相反。这里只做 duck typing，不依赖宿主类型导入。
+        """
+        provider = self.resolve_provider(provider_id)
+        if provider is None:
+            return "unknown"
+        has_ask = callable(getattr(provider, "ask", None))
+        has_chat = callable(getattr(provider, "text_chat", None))
+        if has_ask and not has_chat:
+            return "decision"
+        if has_chat:
+            return "chat"
+        return "unknown"
+
+    async def ask_decision(
+        self,
+        *,
+        provider_id: str,
+        questions: Dict[str, Any],
+        state: Any = None,
+    ) -> Dict[str, Any]:
+        """调用宿主「判断」Provider（DecisionProvider）并归一化答案。
+
+        宿主决策协议只返回 choice / boolean / score 三类结构化答案；
+        本方法在宿主接触面内完成问题对象构造与结果转换，Cerebra 的业务层
+        仍只看到普通 dict。
+        """
+        try:
+            from astrbot.core.provider.entities import (
+                DecisionBooleanQuestion,
+                DecisionChoiceQuestion,
+                DecisionScoreQuestion,
+            )
+        except Exception as exc:
+            raise RuntimeError(f"当前 AstrBot 不支持判断 Provider：{exc}") from exc
+
+        provider = self.resolve_provider(provider_id)
+        if provider is None or not callable(getattr(provider, "ask", None)):
+            raise RuntimeError(f"判断模型 Provider 不可用：{provider_id}")
+
+        typed: Dict[str, Any] = {}
+        for head, spec in (questions or {}).items():
+            instructions = str((spec or {}).get("instructions") or "").strip()
+            kind = str((spec or {}).get("type") or "").strip().lower()
+            if not instructions:
+                raise ValueError(f"判断问题 {head} 缺少 instructions")
+            if kind == "choice":
+                criteria = (spec or {}).get("criteria") or {}
+                if not isinstance(criteria, dict):
+                    raise ValueError(f"判断问题 {head} 的 criteria 必须是映射")
+                typed[head] = DecisionChoiceQuestion(
+                    instructions=instructions,
+                    criteria={str(k): str(v) for k, v in criteria.items()},
+                )
+            elif kind == "boolean":
+                criteria = (spec or {}).get("criteria")
+                if criteria is not None and not isinstance(criteria, dict):
+                    raise ValueError(f"判断问题 {head} 的 criteria 必须是映射")
+                typed[head] = DecisionBooleanQuestion(
+                    instructions=instructions, criteria=criteria
+                )
+            elif kind == "score":
+                criteria = (spec or {}).get("criteria") or []
+                if not isinstance(criteria, (list, tuple)):
+                    raise ValueError(f"判断问题 {head} 的 criteria 必须是列表")
+                typed[head] = DecisionScoreQuestion(
+                    instructions=instructions,
+                    criteria=[str(item) for item in criteria],
+                )
+            else:
+                raise ValueError(f"不支持的判断问题类型：{kind}")
+
+        raw_answers = await provider.ask(typed, state)
+        normalized: Dict[str, Any] = {}
+        for head, answer in dict(raw_answers or {}).items():
+            if hasattr(answer, "choice"):
+                normalized[head] = {
+                    "type": "choice",
+                    "choice": str(getattr(answer, "choice", "")),
+                    "probability": float(getattr(answer, "probability", 0.0) or 0.0),
+                    "confidence": float(getattr(answer, "confidence", 0.0) or 0.0),
+                    "probabilities": {
+                        str(k): float(v)
+                        for k, v in dict(
+                            getattr(answer, "probabilities", {}) or {}
+                        ).items()
+                    },
+                }
+            elif hasattr(answer, "score"):
+                normalized[head] = {
+                    "type": "score",
+                    "score": float(getattr(answer, "score", 0.0) or 0.0),
+                    "confidence": float(getattr(answer, "confidence", 0.0) or 0.0),
+                    "probabilities": {
+                        str(k): float(v)
+                        for k, v in dict(
+                            getattr(answer, "probabilities", {}) or {}
+                        ).items()
+                    },
+                    "legend": {
+                        str(k): str(v)
+                        for k, v in dict(getattr(answer, "legend", {}) or {}).items()
+                    },
+                }
+            elif hasattr(answer, "probability"):
+                normalized[head] = {
+                    "type": "boolean",
+                    "probability": float(
+                        getattr(answer, "probability", 0.0) or 0.0
+                    ),
+                }
+        return normalized
+
     # ------------------------------------------------------------------
     # 推断
     # ------------------------------------------------------------------

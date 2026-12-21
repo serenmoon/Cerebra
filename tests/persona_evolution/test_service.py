@@ -79,6 +79,23 @@ class TestManagedBlockAutoPublish:
         assert run.eligible_count == 100
 
     @pytest.mark.asyncio
+    async def test_managed_block_repairs_trailing_newline_difference(
+        self, storage, persona_manager, llm, service
+    ):
+        """LLM 漏掉区块外末尾换行不应触发 block_outside_modified。"""
+        persona_manager.add_persona("p1", BASE)
+        seed_samples(storage, 100)
+        job_id = make_job(storage, "p1")
+        _setup_llm(llm, candidate=CANDIDATE.rstrip("\n"))
+        svc = service()
+
+        result = await svc.run_job(job_id, "auto")
+
+        assert result["ok"], result
+        # 区块外（包括 END 标记后的换行）严格沿用基线
+        assert persona_manager.get_prompt("p1") == CANDIDATE
+
+    @pytest.mark.asyncio
     async def test_first_run_appends_block(self, storage, persona_manager, llm, service):
         raw = "你是 Iris，一个群聊助手。"
         persona_manager.add_persona("p1", raw)
@@ -447,8 +464,12 @@ class TestNoChangeAndLowConfidence:
         result = await svc.run_job(job_id, "auto")
         assert result["ok"] is False
         assert result["error_code"] == ErrorCode.ANALYSIS_LOW_CONFIDENCE.value
-        # 低置信度是良性停轮：不计熔断
-        assert storage.get_job(job_id).consecutive_failures == 0
+        # 低置信度是良性停轮：不计熔断，但推进本批游标，避免每小时重复分析同一批语料
+        job = storage.get_job(job_id)
+        assert job.consecutive_failures == 0
+        assert job.last_sample_cursor == 100
+        ok, _ = svc.check_auto_trigger(job)
+        assert ok is False
 
 
 class TestManualApprovalMode:

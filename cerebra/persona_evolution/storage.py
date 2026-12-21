@@ -40,7 +40,7 @@ from .models import (
 logger = get_logger("persona_evolution.storage")
 
 # 当前 schema 版本（迁移按版本号顺序执行）
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 # 组件级导出格式版本（文档 §19，与全量备份 1.1 对齐）
 PE_EXPORT_VERSION = "1.2"
@@ -86,6 +86,7 @@ _JOB_UPDATABLE_FIELDS = (
     "source_group_ids_json",
     "source_user_ids_json",
     "include_private",
+    "allow_privacy_failure",
     "edit_mode",
     "approval_mode",
     "status",
@@ -251,6 +252,11 @@ _MIGRATIONS: Dict[int, str] = {
     # v4：Job 级私聊语料开关（私聊属于个人数据，默认不纳入抽样）。
     3: (
         "ALTER TABLE evolution_jobs ADD COLUMN include_private "
+        "INTEGER NOT NULL DEFAULT 0"
+    ),
+    # v5：Job 级隐私失败豁免开关（默认关闭；开启后仅跳过隐私泄漏闸门）。
+    4: (
+        "ALTER TABLE evolution_jobs ADD COLUMN allow_privacy_failure "
         "INTEGER NOT NULL DEFAULT 0"
     ),
 }
@@ -588,13 +594,14 @@ class PersonaEvolutionStorage:
                     "INSERT INTO evolution_jobs"
                     " (persona_id, name, goal_preset_id, custom_goal,"
                     " source_group_ids_json, source_user_ids_json, include_private,"
+                    " allow_privacy_failure,"
                     " edit_mode, approval_mode, status,"
                     " trigger_sample_count, min_interval_hours,"
                     " provider_id, reviewer_provider_id, protected_fragments_json,"
                     " last_success_at, last_sample_cursor, last_applied_revision_id,"
                     " consecutive_failures, retry_attempt_count, retry_not_before,"
                     " created_at, updated_at)"
-                    " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (
                         job.persona_id,
                         job.name,
@@ -603,6 +610,7 @@ class PersonaEvolutionStorage:
                         json.dumps(job.source_group_ids, ensure_ascii=False),
                         json.dumps(job.source_user_ids, ensure_ascii=False),
                         int(job.include_private),
+                        int(job.allow_privacy_failure),
                         job.edit_mode,
                         job.approval_mode,
                         job.status,
@@ -704,6 +712,7 @@ class PersonaEvolutionStorage:
             source_group_ids=_loads(row["source_group_ids_json"]),
             source_user_ids=_loads(row["source_user_ids_json"]),
             include_private=bool(row["include_private"]),
+            allow_privacy_failure=bool(row["allow_privacy_failure"]),
             edit_mode=row["edit_mode"] or EditMode.MANAGED_BLOCK.value,
             approval_mode=row["approval_mode"] or ApprovalMode.AUTO.value,
             status=row["status"] or JobStatus.ACTIVE.value,
@@ -1311,6 +1320,9 @@ class PersonaEvolutionStorage:
                             jd.get("source_user_ids"), "source_user_ids"
                         ),
                         include_private=bool(jd.get("include_private", False)),
+                        allow_privacy_failure=bool(
+                            jd.get("allow_privacy_failure", False)
+                        ),
                         edit_mode=str(jd.get("edit_mode") or EditMode.MANAGED_BLOCK.value),
                         approval_mode=str(
                             jd.get("approval_mode") or ApprovalMode.AUTO.value

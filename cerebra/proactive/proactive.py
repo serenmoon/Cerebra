@@ -246,14 +246,34 @@ class ProactiveEngine:
         if not umo:
             return "暂无该群的会话标识（等群里有过消息后再试）"
 
-        provider_id = self._config.provider_id
-        if not provider_id:
+        configured_provider_id = self._config.provider_id
+        try:
+            is_decision_provider = bool(
+                configured_provider_id
+                and self._llm_manager
+                and self._llm_manager.provider_kind(configured_provider_id) == "decision"
+            )
+        except Exception:
+            is_decision_provider = False
+        if is_decision_provider:
+            # 判断模型只做是否发起/冷却的判断；发起文本仍由默认对话模型生成。
+            decision_provider_id = configured_provider_id
             try:
-                provider_id = await self._context.get_current_chat_provider_id(umo)
+                chat_provider_id = await self._context.get_current_chat_provider_id(umo)
             except Exception:
-                provider_id = None
-        if not provider_id:
-            return "无法获取 LLM 提供商"
+                chat_provider_id = None
+            if not chat_provider_id:
+                return "无法获取对话模型提供商"
+        else:
+            decision_provider_id = configured_provider_id
+            if not decision_provider_id:
+                try:
+                    decision_provider_id = await self._context.get_current_chat_provider_id(umo)
+                except Exception:
+                    decision_provider_id = None
+            if not decision_provider_id:
+                return "无法获取 LLM 提供商"
+            chat_provider_id = decision_provider_id
 
         messages = self._window.get_messages(group_id)
         quiet_minutes = int((time.time() - messages[-1].timestamp) / 60) if messages else 0
@@ -271,7 +291,9 @@ class ProactiveEngine:
                 motive="initiate",
                 quiet_minutes=quiet_minutes,
             )
-            outcome = await self._core.decide(req, self._llm_manager, provider_id)
+            outcome = await self._core.decide(
+                req, self._llm_manager, decision_provider_id
+            )
 
             if outcome.error or outcome.decision is None:
                 self._stats.record_decision_error(group_id, "initiate")
@@ -348,7 +370,9 @@ class ProactiveEngine:
                 return f"已取消发起：{guard}"
 
             # 发言文本走主管线人格生成（决策只给切入角度，不直出消息）
-            text = await self._generate_speech(group_id, umo, provider_id, decision)
+            text = await self._generate_speech(
+                group_id, umo, chat_provider_id, decision
+            )
             if not text:
                 text = decision.message.strip()
             if not text:

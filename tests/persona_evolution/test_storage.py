@@ -140,6 +140,12 @@ class TestJobCRUD:
         with pytest.raises(ValueError, match="不允许更新"):
             storage.update_job(job_id, {"id; DROP TABLE evolution_jobs": 1})
 
+    def test_allow_privacy_failure_persists(self, storage):
+        job_id = storage.create_job(EvolutionJob(persona_id="p1"))
+        assert storage.get_job(job_id).allow_privacy_failure is False
+        assert storage.update_job(job_id, {"allow_privacy_failure": True})
+        assert storage.get_job(job_id).allow_privacy_failure is True
+
 
 class TestScopeCount:
     """四种群/用户范围组合计数（空数组=不限）"""

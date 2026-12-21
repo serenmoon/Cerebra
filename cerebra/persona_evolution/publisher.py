@@ -99,6 +99,23 @@ def append_managed_block(prompt: str) -> str:
     return prompt.rstrip("\n") + suffix
 
 
+def splice_managed_block(base_prompt: str, candidate_prompt: str) -> str:
+    """受控模式候选归一化：只采用候选区块内部内容，区块外严格沿用基线。
+
+    LLM 生成完整 system_prompt 时经常会丢掉文件末尾换行或重排区块外空白；
+    受控模式的安全边界本来就不允许修改区块外内容，因此这里用基线的
+    BEGIN 之前 + END 之后的原文包住候选的 inner，既保留确定性边界，
+    又避免仅因末尾换行差异被 ``block_outside_modified`` 误判失败。
+
+    任何一侧标记不合法时原样返回候选，让确定性校验器按原规则报错。
+    """
+    base_split = split_managed_block(base_prompt)
+    cand_split = split_managed_block(candidate_prompt)
+    if base_split.status != MARKERS_OK or cand_split.status != MARKERS_OK:
+        return candidate_prompt
+    return f"{base_split.before}{cand_split.inner}{base_split.after}"
+
+
 def get_persona_manager(context: Any) -> Any:
     """从 AstrBot Context 探测 PersonaManager（不存在返回 None）"""
     if context is None:

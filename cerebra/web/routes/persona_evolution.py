@@ -78,6 +78,7 @@ _JOB_EDITABLE_FIELDS = (
     "source_group_ids",
     "source_user_ids",
     "include_private",
+    "allow_privacy_failure",
     "edit_mode",
     "approval_mode",
     "trigger_sample_count",
@@ -282,6 +283,11 @@ def _validate_edit_fields(data: Dict[str, Any]) -> Dict[str, Any]:
         if not isinstance(value, bool):
             raise ValueError("include_private 必须是布尔值")
         fields["include_private"] = value
+    if "allow_privacy_failure" in data:
+        value = data.get("allow_privacy_failure")
+        if not isinstance(value, bool):
+            raise ValueError("allow_privacy_failure 必须是布尔值")
+        fields["allow_privacy_failure"] = value
     if "edit_mode" in data:
         fields["edit_mode"] = _enum(
             data.get("edit_mode"), "edit_mode", [e.value for e in EditMode]
@@ -330,6 +336,9 @@ def job_to_dict(job: Any, storage: Any = None) -> Dict[str, Any]:
         "source_group_ids": job.source_group_ids,
         "source_user_ids": job.source_user_ids,
         "include_private": job.include_private,
+        "allow_privacy_failure": bool(
+            getattr(job, "allow_privacy_failure", False)
+        ),
         "edit_mode": job.edit_mode,
         "approval_mode": job.approval_mode,
         "status": job.status,
@@ -630,6 +639,7 @@ async def create_job():
             source_group_ids=fields.get("source_group_ids", []),
             source_user_ids=fields.get("source_user_ids", []),
             include_private=fields.get("include_private", False),
+            allow_privacy_failure=fields.get("allow_privacy_failure", False),
             edit_mode=fields.get("edit_mode", EditMode.MANAGED_BLOCK.value),
             approval_mode=fields.get("approval_mode", ApprovalMode.AUTO.value),
             trigger_sample_count=fields.get("trigger_sample_count", 100),

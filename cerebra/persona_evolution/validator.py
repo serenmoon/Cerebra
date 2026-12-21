@@ -53,6 +53,7 @@ class ValidationOutcome:
     no_change: bool = False
     failures: List[GateFailure] = field(default_factory=list)
     checks: List[str] = field(default_factory=list)
+    waived: List[str] = field(default_factory=list)
 
     def to_snapshot(self) -> dict:
         """序列化为 Revision.validation 快照"""
@@ -63,6 +64,7 @@ class ValidationOutcome:
             "failures": [
                 {"code": f.code.value, "message": f.message} for f in self.failures
             ],
+            "waived": list(self.waived),
         }
 
 
@@ -120,6 +122,7 @@ def validate_candidate(
     """
     failures: List[GateFailure] = []
     checks: List[str] = []
+    waived: List[str] = []
     no_change = False
 
     # 1. JSON schema / 字段类型 / 枚举合法（生成输出类型校验）
@@ -256,24 +259,36 @@ def validate_candidate(
 
     # 9. 候选不含来源群 ID / 用户 ID / 已知用户名
     checks.append("privacy_leak")
+    privacy_failures: List[GateFailure] = []
     for gid in job.source_group_ids:
         if gid and gid in candidate_prompt:
-            failures.append(
+            privacy_failures.append(
                 GateFailure(ErrorCode.PRIVACY_LEAK, "候选包含来源群 ID")
             )
             break
     for uid in job.source_user_ids:
         if uid and uid in candidate_prompt:
-            failures.append(
+            privacy_failures.append(
                 GateFailure(ErrorCode.PRIVACY_LEAK, "候选包含来源用户 ID")
             )
             break
     for name in known_user_names or []:
         if name and len(name) >= _MIN_NAME_LEAK_CHARS and name in candidate_prompt:
-            failures.append(
+            privacy_failures.append(
                 GateFailure(ErrorCode.PRIVACY_LEAK, f"候选包含已知用户名：{name}")
             )
             break
+    if getattr(job, "allow_privacy_failure", False):
+        # 任务显式开启「允许隐私失败」：隐私检测仍执行并留痕，但不阻断发布。
+        for item in privacy_failures:
+            waived.append(f"privacy_leak: {item.message}")
+            logger.warning(
+                f"Job {job.id} 已允许隐私失败，忽略确定性隐私闸门：{item.message}"
+            )
+        if privacy_failures:
+            waived.append("privacy_leak_waived_by_job")
+    else:
+        failures.extend(privacy_failures)
 
     # 10. 与任一语料不得有 >= max_reuse_chars 连续复用
     checks.append("corpus_reuse")
@@ -306,4 +321,5 @@ def validate_candidate(
         no_change=no_change,
         failures=failures,
         checks=checks,
+        waived=waived,
     )

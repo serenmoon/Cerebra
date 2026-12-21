@@ -271,6 +271,14 @@ class TestRule9PrivacyLeak:
         )
         assert ErrorCode.PRIVACY_LEAK not in _codes(outcome)
 
+    def test_privacy_leak_waived_when_job_allows_privacy_failure(self):
+        job = _job(source_group_ids=["12345678"], allow_privacy_failure=True)
+        candidate = CANDIDATE.replace("新风格", "来自12345678群的新风格")
+        outcome = _validate(candidate=candidate, job=job)
+        assert ErrorCode.PRIVACY_LEAK not in _codes(outcome)
+        assert outcome.passed is True
+        assert any("privacy_leak" in item for item in outcome.waived)
+
 
 class TestRule10CorpusReuse:
     def test_reuse_over_limit(self):

@@ -66,6 +66,7 @@ class CandidateGenerator:
         full_max_growth_ratio: float = 1.25,
         full_max_length: int = 20000,
         provider_id: Optional[str] = None,
+        job_id: str = "",
     ) -> Tuple[Optional[Dict[str, Any]], Optional[ErrorCode]]:
         """生成候选人格
 
@@ -89,6 +90,7 @@ class CandidateGenerator:
                 prompt,
                 module=PERSONA_EVOLUTION_GENERATE,
                 provider_id=provider_id or None,
+                job_id=job_id,
             )
         except asyncio.TimeoutError:
             logger.warning("阶段 B 候选生成调用超时")

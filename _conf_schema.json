@@ -543,8 +543,8 @@
         "type": "string",
         "default": "",
         "description": "决策模型 Provider",
-        "hint": "主动回复统一决策使用的模型，留空则使用默认 Provider",
-        "_special": "select_provider"
+        "hint": "选择用于主动回复统一决策的 AstrBot「判断」模型；留空则使用默认对话模型进行决策",
+        "_special": "select_provider_decision"
       },
       "private_enabled": {
         "type": "bool",

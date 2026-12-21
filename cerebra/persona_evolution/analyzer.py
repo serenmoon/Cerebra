@@ -97,6 +97,7 @@ class StyleAnalyzer:
         corpus_texts: List[str],
         goal_text: str,
         provider_id: Optional[str] = None,
+        job_id: str = "",
     ) -> Tuple[Optional[Dict[str, Any]], Optional[ErrorCode]]:
         """执行风格归纳
 
@@ -116,6 +117,7 @@ class StyleAnalyzer:
                 prompt,
                 module=PERSONA_EVOLUTION_ANALYSIS,
                 provider_id=provider_id or None,
+                job_id=job_id,
             )
         except asyncio.TimeoutError:
             logger.warning("阶段 A 风格归纳调用超时")
@@ -136,7 +138,8 @@ class StyleAnalyzer:
         if profile["confidence"] < self._min_confidence:
             logger.info(
                 f"阶段 A 置信度 {profile['confidence']:.2f} "
-                f"低于阈值 {self._min_confidence:.2f}，停止本轮"
+                f"低于阈值 {self._min_confidence:.2f}，停止本轮；"
+                f"依据：{profile.get('evidence_summary', '')}"
             )
             return None, ErrorCode.ANALYSIS_LOW_CONFIDENCE
         return profile, None

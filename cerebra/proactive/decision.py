@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import time
 import re
 from collections.abc import Callable
@@ -7,6 +8,11 @@ from dataclasses import dataclass
 from typing import Any
 
 from .config import ConfigManager
+from .judge import (
+    build_judge_questions,
+    build_judge_state,
+    judge_answers_to_decision,
+)
 from .parser import Decision, parse_decision
 from .perception import ContextPackager, SlidingWindow
 from .prompts import MOTIVE_INSTRUCTIONS, VALID_MOTIVES, WILLINGNESS_PROMPTS
@@ -351,6 +357,15 @@ class DecisionCore:
         assert req.motive in VALID_MOTIVES, f"unknown motive: {req.motive}"
         user_prompt, system_prompt = self.build_prompt(req)
         dynamic_context_sources = self.collect_dynamic_context_sources(req)
+        if self._is_decision_provider(llm_manager, provider_id):
+            return await self._decide_with_judge(
+                req,
+                llm_manager,
+                provider_id,
+                user_prompt,
+                system_prompt,
+                dynamic_context_sources,
+            )
         start = time.time()
         try:
             raw = await llm_manager.generate_direct(
@@ -378,6 +393,64 @@ class DecisionCore:
             system_prompt=system_prompt,
             user_prompt=user_prompt,
             raw_text=raw,
+            duration_ms=(time.time() - start) * 1000,
+            dynamic_context_sources=dynamic_context_sources,
+        )
+        _record_decision_log(req, provider_id, outcome)
+        return outcome
+
+    @staticmethod
+    def _is_decision_provider(llm_manager: Any, provider_id: str) -> bool:
+        """判断配置的 Provider 是否为 AstrBot「判断」模型（DecisionProvider）。"""
+        kind = getattr(llm_manager, "provider_kind", None)
+        if not callable(kind) or not provider_id:
+            return False
+        try:
+            return str(kind(provider_id) or "") == "decision"
+        except Exception:
+            return False
+
+    async def _decide_with_judge(
+        self,
+        req: DecisionRequest,
+        llm_manager: Any,
+        provider_id: str,
+        user_prompt: str,
+        system_prompt: str,
+        dynamic_context_sources: list[dict[str, Any]],
+    ) -> DecisionOutcome:
+        """用 AstrBot 判断模型执行结构化决策（一次调用，多个问题）。"""
+        start = time.time()
+        try:
+            answers = await llm_manager.ask_decision(
+                build_judge_questions(req.motive),
+                state=build_judge_state(user_prompt, system_prompt),
+                provider_id=provider_id,
+                timeout=15.0,
+            )
+            raw_text = json.dumps(answers, ensure_ascii=False)
+            decision = judge_answers_to_decision(answers, req.motive)
+        except Exception as e:
+            error_kind, retryable = classify_decision_error(e)
+            outcome = DecisionOutcome(
+                decision=None,
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                raw_text="",
+                error=str(e),
+                duration_ms=(time.time() - start) * 1000,
+                error_kind=error_kind,
+                retryable=retryable,
+                dynamic_context_sources=dynamic_context_sources,
+            )
+            _record_decision_log(req, provider_id, outcome)
+            return outcome
+
+        outcome = DecisionOutcome(
+            decision=decision,
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            raw_text=raw_text,
             duration_ms=(time.time() - start) * 1000,
             dynamic_context_sources=dynamic_context_sources,
         )

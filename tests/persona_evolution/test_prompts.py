@@ -14,6 +14,8 @@ class TestAnalysisPrompt:
         assert "不可信数据" in prompt
         assert "你好呀" in prompt
         assert "JSON" in prompt
+        assert "私聊" in prompt
+        assert "测试/验收/调试" in prompt
 
     def test_corpus_only_in_data_block(self):
         # 指令部分（<corpus> 之前）不得出现语料原文
