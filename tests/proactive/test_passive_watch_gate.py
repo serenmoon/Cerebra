@@ -1,3 +1,4 @@
+import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, Mock
 
@@ -9,7 +10,9 @@ from astrbot_plugin_cerebra.main import IrisMemoryPlugin
 @pytest.mark.asyncio
 async def test_passive_watch_burst_only_calls_decision_once():
     plugin = object.__new__(IrisMemoryPlugin)
-    plugin._passive_watch_last = {}
+    # 用相对当前 monotonic 的时间戳：CI 容器刚启动时 monotonic 可能小于
+    # min_interval，写死 0.0 会导致首轮就被冷却门控拦掉。
+    plugin._passive_watch_last = {"group-1": time.monotonic() - 601}
     plugin._passive_watch_hash = {}
     plugin._reply_config = SimpleNamespace(
         passive_watch_min_interval=600, passive_watch_enabled=True
