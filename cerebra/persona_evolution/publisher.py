@@ -113,6 +113,13 @@ def splice_managed_block(base_prompt: str, candidate_prompt: str) -> str:
     cand_split = split_managed_block(candidate_prompt)
     if base_split.status != MARKERS_OK or cand_split.status != MARKERS_OK:
         return candidate_prompt
+    # 只容忍区块外「空白差异」（如丢掉末尾换行）。区块外有实质改动时原样
+    # 返回候选，交给确定性校验器报 block_outside_modified——不能替模型
+    # 静默吞掉越界修改。
+    if cand_split.before.strip() != base_split.before.strip():
+        return candidate_prompt
+    if cand_split.after.strip() != base_split.after.strip():
+        return candidate_prompt
     return f"{base_split.before}{cand_split.inner}{base_split.after}"
 
 

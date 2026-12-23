@@ -13,11 +13,19 @@ from astrbot_plugin_cerebra.cerebra.proactive.time_hint import (
 )
 
 
+def _tz_label(key: str) -> str:
+    """宿主/环境对 ZoneInfo(key) 的缩写（部分容器里 UTC 被本地化覆盖）"""
+    import datetime
+    import zoneinfo
+
+    return datetime.datetime.now(zoneinfo.ZoneInfo(key)).strftime("%Z")
+
+
 class TestBuildDatetimeReminder:
     def test_format_matches_astrbot(self):
         text = build_datetime_reminder("UTC")
         assert text.startswith("Current datetime: ")
-        assert "(UTC)" in text
+        assert f"({_tz_label('UTC')})" in text
         assert ", Weekday: " in text
 
     def test_disabled_returns_empty(self):
@@ -51,7 +59,8 @@ class TestResolveDatetimeReminder:
 
     def test_provider_settings_timezone_preferred(self):
         ctx = _ctx(provider_settings={"timezone": "UTC"}, timezone="Asia/Shanghai")
-        assert "(UTC)" in resolve_datetime_reminder(ctx, "umo1")
+        # 与直接按 UTC 构建的结果一致，而不是退回顶层 Asia/Shanghai
+        assert resolve_datetime_reminder(ctx, "umo1") == build_datetime_reminder("UTC")
 
     def test_exception_returns_empty(self):
         ctx = SimpleNamespace(get_config=lambda umo=None: (_ for _ in ()).throw(RuntimeError("boom")))

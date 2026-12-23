@@ -110,6 +110,7 @@ class TestRuntimeSafetyPaths:
         window.append(GID, _message("疑似消息", 10.0))
 
         plugin = object.__new__(IrisMemoryPlugin)
+        plugin._resolve_session_key = Mock(return_value=GID)
         plugin.context = SimpleNamespace(
             llm_generate=AsyncMock(side_effect=RuntimeError("input new_sensitive (1026)"))
         )
@@ -151,6 +152,7 @@ class TestRuntimeSafetyPaths:
         window.append(GID, _message("应保留的消息", 10.0))
 
         plugin = object.__new__(IrisMemoryPlugin)
+        plugin._resolve_session_key = Mock(return_value=GID)
         plugin.context = SimpleNamespace(
             llm_generate=AsyncMock(side_effect=RuntimeError("temporary timeout"))
         )
@@ -188,6 +190,7 @@ class TestRuntimeSafetyPaths:
         window.append(GID, _message("机器人刚刚的回复", 20.0))
 
         plugin = object.__new__(IrisMemoryPlugin)
+        plugin._resolve_session_key = Mock(return_value=GID)
         plugin.context = SimpleNamespace(
             llm_generate=AsyncMock(side_effect=RuntimeError("input new_sensitive (1026)"))
         )
@@ -268,6 +271,7 @@ class TestResetPaths:
         window.append(GID, _message("旧窗口消息", 10.0))
 
         plugin = object.__new__(IrisMemoryPlugin)
+        plugin._resolve_session_key = Mock(return_value=GID)
         plugin._state = state
         plugin._sliding_window = window
         plugin._admin = AdminCommands(state)

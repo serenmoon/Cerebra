@@ -24,12 +24,24 @@ PRIVATE_UID = "943379519"
 SESSION_KEY = f"private:{PRIVATE_UID}"
 
 
+def _message_obj(sender_id: str, group_id: str = ""):
+    return SimpleNamespace(
+        sender=SimpleNamespace(user_id=sender_id, nickname="柠夏"),
+        group_id=group_id,
+        self_id="bot",
+        raw_message={},
+    )
+
+
 def _event(*, private: bool, sender_id: str = PRIVATE_UID, text: str = "在吗"):
     return SimpleNamespace(
         message_str=text,
         is_private_chat=lambda: private,
         get_group_id=lambda: None if private else "123456",
         get_sender_id=lambda: sender_id,
+        get_platform_name=lambda: "telegram",
+        unified_msg_origin=f"telegram:FriendMessage:{sender_id}",
+        message_obj=_message_obj(sender_id, "" if private else "123456"),
         set_result=lambda msg: None,
     )
 
@@ -93,6 +105,9 @@ def _hook_event(extras: dict, reply: str = "好的") -> SimpleNamespace:
         get_group_id=lambda: "",
         get_sender_id=lambda: PRIVATE_UID,
         get_self_id=lambda: "bot",
+        get_platform_name=lambda: "telegram",
+        unified_msg_origin=f"telegram:FriendMessage:{PRIVATE_UID}",
+        message_obj=_message_obj(PRIVATE_UID),
         get_extra=lambda key, default=None: extras.get(key, default),
         set_extra=extras.__setitem__,
         get_result=lambda: SimpleNamespace(get_plain_text=lambda: reply),

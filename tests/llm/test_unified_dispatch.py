@@ -14,8 +14,15 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_business_code_has_no_raw_llm_provider_calls():
     """防止后续模块重新直接调用 context.llm_generate/provider.text_chat。"""
     violations: list[str] = []
+    # 唯一豁免：LLMManager 本身，以及宿主推断后端（那里集中包装
+    # provider.text_chat / context.llm_generate，是「统一入口」的实现，
+    # 其余业务模块不得绕过 LLMManager）。
+    allowed = {
+        ROOT / "cerebra/llm/manager.py",
+        ROOT / "cerebra/llm/backends/astrbot.py",
+    }
     for path in [ROOT / "main.py", *(ROOT / "cerebra").rglob("*.py")]:
-        if path == ROOT / "cerebra/llm/manager.py":
+        if path in allowed:
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         for node in ast.walk(tree):

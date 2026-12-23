@@ -1184,12 +1184,12 @@ class TestRequestBudget:
                 "学习 " + ("表达风格" * 100),
             )
 
-        l1, profile, l2, l3, learning, meta = budgeted
+        l1, profile, l2, l3, learning, kb, meta = budgeted
         assert count_tokens(req.prompt) <= 160
         assert "开头要求" in req.prompt
         assert "结尾问题" in req.prompt
         assert meta["prompt_capped"] is True
-        assert sum(count_tokens(part) for part in (l1, profile, l2, l3, learning)) <= 160
+        assert sum(count_tokens(part) for part in (l1, profile, l2, l3, learning, kb)) <= 160
         assert {"l1", "l2", "profile", "l3", "learning"} <= set(
             meta["truncated_sections"]
         )

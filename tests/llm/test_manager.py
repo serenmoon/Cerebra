@@ -257,7 +257,7 @@ class TestLLMManager:
 
             slow_provider = MagicMock()
             slow_provider.text_chat = slow_text_chat
-            manager._get_provider_instance = MagicMock(return_value=slow_provider)
+            mock_context.get_provider_by_id = MagicMock(return_value=slow_provider)
 
             with pytest.raises(asyncio.TimeoutError):
                 await manager.generate_direct(prompt="Hi", module="test")
@@ -302,7 +302,7 @@ class TestLLMManager:
 
             fast_provider = MagicMock()
             fast_provider.text_chat = fast_text_chat
-            manager._get_provider_instance = MagicMock(return_value=fast_provider)
+            mock_context.get_provider_by_id = MagicMock(return_value=fast_provider)
 
             response = await manager.generate_direct(
                 prompt="Hi", module="test", timeout=0
@@ -323,7 +323,7 @@ class TestLLMManager:
             response.usage = None
             provider = MagicMock()
             provider.text_chat = AsyncMock(return_value=response)
-            manager._get_provider_instance = MagicMock(return_value=provider)
+            mock_context.get_provider_by_id = MagicMock(return_value=provider)
 
             await manager.generate_direct(
                 prompt="describe",
@@ -358,7 +358,7 @@ class TestLLMManager:
 
             slow_provider = MagicMock()
             slow_provider.text_chat = slow_text_chat
-            manager._get_provider_instance = MagicMock(return_value=slow_provider)
+            mock_context.get_provider_by_id = MagicMock(return_value=slow_provider)
 
             with pytest.raises(asyncio.TimeoutError):
                 await manager.generate_direct(prompt="Hi", module="test", timeout=0.1)

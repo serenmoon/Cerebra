@@ -116,19 +116,47 @@ def test_message_session_str_format():
 
 
 def test_cron_message_event_shape():
-    """CronAdapter 的全部假设：平台名 cron、sender.user_id=session_id、
-    self_id 为占位 sender_id、group_id 为空"""
-    from astrbot.core.cron.events import CronMessageEvent
+    """定时任务触发事件的形状：投递会话的 session_id 放进 sender.user_id，
+    self_id 是占位值，没有群号，session 保留目标会话类型。
+
+    AstrBot 4.30+ 移除了 ``astrbot.core.cron.events.CronMessageEvent``，改由
+    ``AgentWakeupEvent(source="cron")`` 唤醒目标会话；两种形状都要覆盖。
+    """
     from astrbot.core.platform.message_session import MessageSession
     from astrbot.core.platform.message_type import MessageType
 
     session = MessageSession("cron_inst", MessageType.GROUP_MESSAGE, "987654321")
-    event = CronMessageEvent(context=None, session=session, message="该活跃了")
 
-    assert event.get_platform_name() == "cron"
+    try:
+        from astrbot.core.cron.events import CronMessageEvent
+    except ImportError:
+        CronMessageEvent = None
+
+    if CronMessageEvent is not None:
+        event = CronMessageEvent(context=None, session=session, message="该活跃了")
+        assert event.get_platform_name() == "cron"
+        assert event.message_obj.sender.user_id == "987654321"
+        assert event.message_obj.self_id == "astrbot"
+        assert event.message_obj.group_id == ""
+        assert event.session.message_type == MessageType.GROUP_MESSAGE
+        assert event.session.session_id == "987654321"
+        return
+
+    from astrbot.core.platform.agent_wakeup_event import AgentWakeupEvent
+    from astrbot.core.platform.platform_metadata import PlatformMetadata
+
+    meta = PlatformMetadata(name="aiocqhttp", description="", id="cron_inst")
+    event = AgentWakeupEvent(
+        context=None,
+        session=session,
+        platform_meta=meta,
+        prompt="该活跃了",
+        source="cron",
+    )
+    assert event.get_platform_name() == "aiocqhttp"
     assert event.message_obj.sender.user_id == "987654321"
     assert event.message_obj.self_id == "astrbot"
-    assert event.message_obj.group_id == ""
+    assert not event.message_obj.group_id
     assert event.session.message_type == MessageType.GROUP_MESSAGE
     assert event.session.session_id == "987654321"
 

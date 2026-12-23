@@ -36,6 +36,7 @@ async def test_stale_event_cannot_consume_newer_group_ticket():
     assert current is not None
     plugin._decision_core = Mock()
     plugin._decision_core.decide = AsyncMock()
+    plugin._resolve_session_key = Mock(return_value="g1")
 
     event = Mock()
     event.get_group_id.return_value = "g1"

@@ -90,6 +90,7 @@ def make_adapter(
     adapter.get_user_id.return_value = user_id
     adapter.get_user_name.return_value = "张三"
     adapter.get_group_name.return_value = "测试群"
+    adapter.get_platform_name.return_value = "aiocqhttp"
     adapter.get_forward_messages = AsyncMock(return_value=forwards or [])
     return adapter
 

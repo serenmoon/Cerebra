@@ -61,9 +61,15 @@ def dashboard_service():
     )
     service = ToolsService(core_lifecycle)
 
-    star_map[OWNER_MODULE] = SimpleNamespace(
+    # 用真实的 StarMetadata：新版 AstrBot 的 _serialize_tool 会经
+    # resource_settings 读取 star.plugin_id，SimpleNamespace 没有该属性。
+    from astrbot.core.star.star import StarMetadata
+
+    star_map[OWNER_MODULE] = StarMetadata(
         name="astrbot_plugin_cerebra",
         display_name=None,
+        author="serenmoon",
+        module_path=OWNER_MODULE,
     )
     yield service
     star_map.pop(OWNER_MODULE, None)
@@ -74,7 +80,15 @@ def test_dashboard_serializes_plugin_origin(dashboard_service):
     plugin, context = _make_plugin()
     plugin._register_llm_tools()
 
+    import inspect
+
+    params = inspect.signature(dashboard_service._serialize_tool).parameters
+    kwargs = (
+        {"defaults": {}, "settings": {}}
+        if "defaults" in params
+        else {"config_entries": []}
+    )
     for tool in context.provider_manager.llm_tools.func_list:
-        payload = dashboard_service._serialize_tool(tool, config_entries=[])
+        payload = dashboard_service._serialize_tool(tool, **kwargs)
         assert payload["origin"] == "plugin"
         assert payload["origin_name"] == "astrbot_plugin_cerebra"

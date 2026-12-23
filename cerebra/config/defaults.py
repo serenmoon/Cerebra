@@ -1310,6 +1310,34 @@ class PersonaEvolutionConfig:
 
 
 @dataclass
+class EmotionConfig:
+    """情绪中枢配置（用户可见选项）"""
+
+    enable: bool = True
+    inject: bool = True
+    sensitivity: int = 30
+    decay_hours: float = 2.0
+    initial_drive: int = 25
+    initial_affection: int = 50
+    lock_turns: int = 5
+    unconscious_provider: str = ""
+    idle_check: bool = True
+    idle_threshold_hours: float = 6.0
+    debug: bool = False
+
+
+@dataclass
+class KBConfig:
+    """知识层（AstrBot 知识库检索）配置（用户可见选项）"""
+
+    enable: bool = False
+    sources: list = field(default_factory=list)
+    top_k: int = 5
+    top_k_fusion: int = 20
+    note_degraded: bool = True
+
+
+@dataclass
 class Defaults:
     """所有默认配置的统一入口
 
@@ -1325,6 +1353,8 @@ class Defaults:
     scheduled_tasks: ScheduledTasksConfig = field(default_factory=ScheduledTasksConfig)
     context_control: ContextControlConfig = field(default_factory=ContextControlConfig)
     extras: ExtrasConfig = field(default_factory=ExtrasConfig)
+    emotion: EmotionConfig = field(default_factory=EmotionConfig)
+    kb: KBConfig = field(default_factory=KBConfig)
     learning: LearningConfig = field(default_factory=LearningConfig)
     persona_evolution: PersonaEvolutionConfig = field(
         default_factory=PersonaEvolutionConfig
