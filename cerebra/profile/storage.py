@@ -590,6 +590,10 @@ class ProfileStorage(Component):
             personas = ["default", *personas]
         return personas
 
+    async def list_known_personas(self) -> list:
+        """公开列出存在画像的 persona（始终包含 default 兜底）。"""
+        return await self._get_known_personas()
+
     async def _run_profile_migrations(self) -> None:
         await self.migrate_empty_group_keys()
         await self.migrate_empty_group_profiles()

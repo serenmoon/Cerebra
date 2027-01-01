@@ -156,6 +156,32 @@ def test_private_job_switch_is_wired():
     assert '"include_private"' in routes, "任务接口没有暴露 include_private"
 
 
+def test_l3_session_scope_supports_private_sessions():
+    """L3 图谱的会话范围（含私聊会话）筛选与接线必须保留。"""
+    sidebar = _read("cerebra/web/frontend/src/components/l3/L3Sidebar.vue")
+    assert "会话范围" in sidebar, "L3 侧栏会话范围文案被改回群聊范围"
+    assert "全部会话" in sidebar, "L3 侧栏会话占位符丢失"
+    view = _read("cerebra/web/frontend/src/views/L3GraphView.vue")
+    assert "getL3Sessions" in view, "L3 视图没有加载会话范围列表"
+    routes = _read("cerebra/web/routes/memory.py")
+    assert "list_l3_sessions" in routes, "L3 会话列表接口被删除了"
+    assert "l3/sessions" in routes, "L3 会话列表路由没有注册"
+    adapter = _read("cerebra/l3_kg/adapter.py")
+    assert "list_session_scopes" in adapter, "L3 会话范围推断函数被删除了"
+    assert "_session_scope_condition" in adapter, "L3 私聊会话过滤条件被删除了"
+
+
+def test_natural_goal_includes_de_ai_flavor_rules():
+    """自然拟人预设的去鱼八股规则与版本号必须保留。"""
+    source = _read("cerebra/persona_evolution/goals.py")
+    assert "去鱼八股" in source, "自然拟人预设的去鱼八股规则被删除了"
+    for phrase in ("这个我认", "不是……而是……", "顿号三连排比", "语气词"):
+        assert phrase in source, f"自然拟人预设缺少去鱼八股要点：{phrase}"
+    assert re.search(r"GOAL_PRESET_VERSION\s*=\s*2\b", source), (
+        "自然拟人预设文本已变更，GOAL_PRESET_VERSION 必须同步递增"
+    )
+
+
 def test_metadata_version_uses_fork_scheme():
     metadata = _read(METADATA)
     match = re.search(r"^version:\s*(\S+)", metadata, re.MULTILINE)
@@ -892,6 +918,50 @@ def test_emotion_seeds_affection_from_profile():
     update = _function_body(component, "async def record_turn(")
     assert "_seed_affection_from_profile(" in update, (
         "迁移函数没有被调用，老用户好感度不会迁入"
+    )
+
+
+def test_profile_favorability_reads_and_writes_emotion_single_source():
+    """画像页好感度必须读写情绪中枢，而不是停留在历史 favorability 字段。"""
+    routes = _read("cerebra/web/routes/profile.py")
+    assert "favorability_owned_by_emotion" in routes, (
+        "画像接口没有检查好感度归属开关"
+    )
+    assert "_apply_effective_favorability" in routes, (
+        "画像读取没有统一为情绪中枢好感度"
+    )
+    assert "set_affection" in routes, (
+        "画像编辑没有写回情绪中枢好感度"
+    )
+
+    component = _read("cerebra/emotion/component.py")
+    assert "def set_affection(" in component, "情绪中枢缺少好感度手工写入入口"
+    assert "def get_recorded_user_state(" in component, (
+        "情绪中枢缺少已落库状态读取入口"
+    )
+    assert "AFFECTION_MIN" in component and "AFFECTION_MAX" in component, (
+        "情绪中枢缺少好感度边界常量，画像迁入会静默失败"
+    )
+
+    view = _read("cerebra/web/frontend/src/views/ProfileView.vue")
+    assert "favorabilityDisplay" in view, "画像页没有统一按小数展示情绪好感度"
+    assert "favorability_source" in view, "画像页缺少好感度来源提示"
+
+
+def test_favorability_history_merge_migration_is_present():
+    """画像历史好感度 0.7/0.3 批量合并必须保留：带备份、幂等、可回滚。"""
+    merge = _read("cerebra/emotion/favorability_merge.py")
+    assert "FAVORABILITY_MERGE_MARKER" in merge, "好感度合并迁移标记被删除了"
+    assert "EMOTION_WEIGHT = 0.7" in merge, "情绪权重 0.7 被改动了"
+    assert "PROFILE_WEIGHT = 0.3" in merge, "画像权重 0.3 被改动了"
+    assert "merge_profile_favorability_once" in merge, "好感度合并入口被删除了"
+    assert "favorability_merge_backup" in merge, "迁移前 JSON 备份逻辑被删除了"
+    storage = _read("cerebra/emotion/storage.py")
+    assert "emotion_favorability_merge_backup" in storage, "逐行旧值备份表被删除了"
+    assert "rollback_favorability_merge" in storage, "好感度合并回滚方法被删除了"
+    component = _read("cerebra/emotion/component.py")
+    assert "merge_profile_favorability_once" in component, (
+        "情绪中枢初始化没有再调用历史好感度批量合并"
     )
 
 

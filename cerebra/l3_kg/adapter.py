@@ -9,6 +9,7 @@ from typing import Dict, List, Optional
 
 from ..config import get_config
 from ..core import Component, InitMode, get_logger
+from ..session import PRIVATE_SESSION_PREFIX
 from .models import GraphEdge, GraphNode
 
 logger = get_logger("l3_kg")
@@ -83,6 +84,34 @@ class L3KGAdapter(Component):
     @property
     def name(self) -> str:
         return "l3_kg"
+
+    _PRIVATE_SESSION_BUCKETS = ("", "_no_group", "_all")
+    _INTERNAL_GROUP_SENTINELS = ("_no_group", "_all")
+
+    @staticmethod
+    def _session_scope_condition(column: str, session_id: str) -> tuple[str, list]:
+        """构造节点属于指定会话范围的 SQL 条件与参数。
+
+        - 群聊会话：``group_id`` 精确匹配；
+        - 私聊会话 ``private:<user_id>``：匹配显式存为 ``private:<user_id>`` 的
+          节点，以及历史私聊节点（``group_id`` 为空 / ``_no_group`` / ``_all``）
+          中可通过 ``properties.user_id``、``active_users`` CSV 或 ``group_ids``
+          CSV 归属到该用户的节点。
+        """
+        if not session_id.startswith(PRIVATE_SESSION_PREFIX):
+            return f"{column}.group_id = ?", [session_id]
+        user_id = session_id[len(PRIVATE_SESSION_PREFIX):].strip()
+        if not user_id:
+            return "0", []
+        condition = (
+            f"({column}.group_id = ? OR ("
+            f"COALESCE({column}.group_id, '') IN ('', '_no_group', '_all')"
+            f" AND json_valid({column}.properties)"
+            f" AND (json_extract({column}.properties, '$.user_id') = ?"
+            f" OR instr(',' || COALESCE(json_extract({column}.properties, '$.active_users'), '') || ',', ',' || ? || ',') > 0"
+            f" OR instr(',' || COALESCE(json_extract({column}.properties, '$.group_ids'), '') || ',', ',' || ? || ',') > 0)))"
+        )
+        return condition, [session_id, user_id, user_id, session_id]
 
     async def initialize(self) -> None:
         """初始化 SQLite 数据库"""
@@ -733,6 +762,74 @@ class L3KGAdapter(Component):
                 "relation_types": {},
             }
 
+    async def list_session_scopes(
+        self, persona_id: Optional[str] = None
+    ) -> Dict[str, List[str]]:
+        """列出图谱中存在的会话范围。
+
+        返回 ``{"groups": [群聊ID...], "private_users": [用户ID...]}``。
+        私聊用户从显式 ``private:<user_id>`` 节点，以及历史私聊空桶节点
+        的 ``properties.user_id`` / ``active_users`` / ``group_ids`` 归属推断；
+        内部哨兵 ``_no_group`` / ``_all`` 不作为群聊展示。
+        """
+        if not self._is_available:
+            return {"groups": [], "private_users": []}
+
+        try:
+            if persona_id is not None:
+                rows = self._db_fetchall(
+                    "SELECT group_id, properties FROM nodes WHERE persona_id = ?",
+                    (persona_id,),
+                )
+            else:
+                rows = self._db_fetchall(
+                    "SELECT group_id, properties FROM nodes"
+                )
+
+            groups: set[str] = set()
+            private_users: set[str] = set()
+            for row in rows:
+                gid = (row["group_id"] or "").strip()
+                props = row["properties"]
+                if isinstance(props, str):
+                    try:
+                        props = json.loads(props)
+                    except (TypeError, ValueError):
+                        props = {}
+                if not isinstance(props, dict):
+                    props = {}
+
+                if gid.startswith(PRIVATE_SESSION_PREFIX):
+                    uid = gid[len(PRIVATE_SESSION_PREFIX):].strip()
+                    if uid:
+                        private_users.add(uid)
+                elif gid and gid not in self._INTERNAL_GROUP_SENTINELS:
+                    groups.add(gid)
+
+                if not gid or gid in self._PRIVATE_SESSION_BUCKETS:
+                    uid = str(props.get("user_id") or "").strip()
+                    if uid:
+                        private_users.add(uid)
+                    for item in str(props.get("active_users") or "").split(","):
+                        item = item.strip()
+                        if item:
+                            private_users.add(item)
+
+                for item in str(props.get("group_ids") or "").split(","):
+                    item = item.strip()
+                    if item.startswith(PRIVATE_SESSION_PREFIX):
+                        uid = item[len(PRIVATE_SESSION_PREFIX):].strip()
+                        if uid:
+                            private_users.add(uid)
+
+            return {
+                "groups": sorted(groups),
+                "private_users": sorted(private_users),
+            }
+        except Exception as e:
+            logger.error(f"列出图谱会话范围失败：{e}")
+            return {"groups": [], "private_users": []}
+
     async def get_all_nodes(
         self,
         limit: int = 100,
@@ -743,7 +840,8 @@ class L3KGAdapter(Component):
 
         Args:
             limit: 最大返回数量
-            group_id: 群聊ID，传入时仅返回该群节点，None 则返回所有群节点
+            group_id: 会话范围（群聊ID 或 private:<user_id>），传入时仅返回
+                该会话节点，None 则返回所有会话节点
         """
         if not self._is_available:
             return []
@@ -752,8 +850,11 @@ class L3KGAdapter(Component):
             conditions: list[str] = []
             params: list = []
             if group_id:
-                conditions.append("group_id = ?")
-                params.append(group_id)
+                scope_cond, scope_params = self._session_scope_condition(
+                    "nodes", group_id
+                )
+                conditions.append(scope_cond)
+                params.extend(scope_params)
             if persona_id is not None:
                 conditions.append("persona_id = ?")
                 params.append(persona_id)
@@ -831,8 +932,11 @@ class L3KGAdapter(Component):
             ]
             params: list = [pattern, pattern, pattern]
             if group_id:
-                conditions.append("group_id = ?")
-                params.append(group_id)
+                scope_cond, scope_params = self._session_scope_condition(
+                    "nodes", group_id
+                )
+                conditions.append(scope_cond)
+                params.extend(scope_params)
             if persona_id is not None:
                 conditions.append("persona_id = ?")
                 params.append(persona_id)
@@ -889,8 +993,11 @@ class L3KGAdapter(Component):
                 params.append(label)
 
             if group_id:
-                conditions.append("group_id = ?")
-                params.append(group_id)
+                scope_cond, scope_params = self._session_scope_condition(
+                    "nodes", group_id
+                )
+                conditions.append(scope_cond)
+                params.extend(scope_params)
 
             if persona_id is not None:
                 conditions.append("persona_id = ?")
@@ -1055,24 +1162,42 @@ class L3KGAdapter(Component):
             logger.error(f"根据来源记忆 ID 查找节点失败: {e}")
             return []
 
-    async def search_edges(self, keyword: str, limit: int = 20) -> list[dict]:
-        """搜索边（匹配 relation_type）"""
+    async def search_edges(
+        self, keyword: str, limit: int = 20, group_id: Optional[str] = None
+    ) -> list[dict]:
+        """搜索边（匹配 relation_type，可按群聊或私聊会话范围过滤）"""
         if not self._is_available:
             return []
 
         try:
             pattern = f"%{escape_like(keyword)}%"
-            rows = self._db_fetchall(
-                """SELECT e.source_id, e.target_id, e.relation_type, e.confidence,
-                          src.name as src_name, src.label as src_label,
-                          tgt.name as tgt_name, tgt.label as tgt_label
-                   FROM edges e
-                   JOIN nodes src ON e.source_id = src.id
-                   JOIN nodes tgt ON e.target_id = tgt.id
-                   WHERE e.relation_type LIKE ? ESCAPE '\\'
-                   LIMIT ?""",
-                (pattern, limit),
-            )
+            if group_id:
+                src_cond, src_params = self._session_scope_condition("src", group_id)
+                tgt_cond, tgt_params = self._session_scope_condition("tgt", group_id)
+                rows = self._db_fetchall(
+                    f"""SELECT e.source_id, e.target_id, e.relation_type, e.confidence,
+                              src.name as src_name, src.label as src_label,
+                              tgt.name as tgt_name, tgt.label as tgt_label
+                       FROM edges e
+                       JOIN nodes src ON e.source_id = src.id
+                       JOIN nodes tgt ON e.target_id = tgt.id
+                       WHERE e.relation_type LIKE ? ESCAPE '\\'
+                         AND {src_cond} AND {tgt_cond}
+                       LIMIT ?""",
+                    (pattern, *src_params, *tgt_params, limit),
+                )
+            else:
+                rows = self._db_fetchall(
+                    """SELECT e.source_id, e.target_id, e.relation_type, e.confidence,
+                              src.name as src_name, src.label as src_label,
+                              tgt.name as tgt_name, tgt.label as tgt_label
+                       FROM edges e
+                       JOIN nodes src ON e.source_id = src.id
+                       JOIN nodes tgt ON e.target_id = tgt.id
+                       WHERE e.relation_type LIKE ? ESCAPE '\\'
+                       LIMIT ?""",
+                    (pattern, limit),
+                )
 
             return [
                 {
@@ -1109,17 +1234,19 @@ class L3KGAdapter(Component):
 
         try:
             if group_id:
+                src_cond, src_params = self._session_scope_condition("src", group_id)
+                tgt_cond, tgt_params = self._session_scope_condition("tgt", group_id)
                 rows = self._db_fetchall(
-                    """SELECT e.source_id, e.relation_type, e.confidence,
+                    f"""SELECT e.source_id, e.relation_type, e.confidence,
                               e.weight, e.access_count, e.created_time,
                               src.label as src_label, src.name as src_name,
                               tgt.id as tgt_id, tgt.label as tgt_label, tgt.name as tgt_name
                        FROM edges e
                        JOIN nodes src ON e.source_id = src.id
                        JOIN nodes tgt ON e.target_id = tgt.id
-                       WHERE src.group_id = ? AND tgt.group_id = ?
+                       WHERE {src_cond} AND {tgt_cond}
                        LIMIT ?""",
-                    (group_id, group_id, limit),
+                    (*src_params, *tgt_params, limit),
                 )
             else:
                 rows = self._db_fetchall(
@@ -1177,17 +1304,29 @@ class L3KGAdapter(Component):
             logger.error(f"删除边失败：{e}")
             return False
 
-    async def get_random_person_node(self) -> Optional[dict]:
+    async def get_random_person_node(
+        self, group_id: Optional[str] = None
+    ) -> Optional[dict]:
         if not self._is_available:
             return None
 
         try:
             import random
 
-            rows = self._db_fetchall(
-                """SELECT id, label, name, content, confidence
-                FROM nodes WHERE label = 'Person'"""
-            )
+            if group_id:
+                scope_cond, scope_params = self._session_scope_condition(
+                    "nodes", group_id
+                )
+                rows = self._db_fetchall(
+                    f"""SELECT id, label, name, content, confidence
+                    FROM nodes WHERE label = 'Person' AND {scope_cond}""",
+                    scope_params,
+                )
+            else:
+                rows = self._db_fetchall(
+                    """SELECT id, label, name, content, confidence
+                    FROM nodes WHERE label = 'Person'"""
+                )
 
             nodes = [
                 {
@@ -1233,9 +1372,12 @@ class L3KGAdapter(Component):
             all_visited = {node_id}
 
             if group_id:
+                scope_cond, scope_params = self._session_scope_condition(
+                    "nodes", group_id
+                )
                 seed_row = self._db_fetchone(
-                    "SELECT * FROM nodes WHERE id = ? AND group_id = ?",
-                    (node_id, group_id),
+                    f"SELECT * FROM nodes WHERE id = ? AND {scope_cond}",
+                    (node_id, *scope_params),
                 )
             else:
                 seed_row = self._db_fetchone("SELECT * FROM nodes WHERE id = ?", (node_id,))
@@ -1250,6 +1392,9 @@ class L3KGAdapter(Component):
                 placeholders = ",".join("?" * len(node_ids_to_query))
 
                 if group_id:
+                    neighbor_cond, neighbor_params = (
+                        self._session_scope_condition("n", group_id)
+                    )
                     rows = self._db_fetchall(
                         f"""SELECT DISTINCT n.id, n.label, n.name, n.content, n.confidence
                         FROM edges e
@@ -1258,9 +1403,9 @@ class L3KGAdapter(Component):
                             OR (e.target_id IN ({placeholders}) AND n.id = e.source_id)
                         )
                         WHERE n.id NOT IN ({",".join("?" * len(all_visited))})
-                        AND n.group_id = ?
+                        AND {neighbor_cond}
                         LIMIT ?""",
-                        (*node_ids_to_query, *node_ids_to_query, *all_visited, group_id, remaining),
+                        (*node_ids_to_query, *node_ids_to_query, *all_visited, *neighbor_params, remaining),
                     )
                 else:
                     rows = self._db_fetchall(

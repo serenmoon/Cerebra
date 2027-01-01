@@ -19,6 +19,8 @@ from . import tables
 from .adjuster import UnconsciousAdjuster
 from .decay import apply_deltas, decay_user_state
 from .models import (
+    AFFECTION_MAX,
+    AFFECTION_MIN,
     DEFAULT_AFFECTION,
     DEFAULT_DRIVE,
     DRIVE_MAX,
@@ -83,6 +85,14 @@ class EmotionComponent(Component):
             )
 
             self._is_available = True
+            try:
+                merge_result = await self.merge_profile_favorability_once()
+                if merge_result.get("applied"):
+                    logger.info(
+                        f"画像历史好感度批量合并完成：{merge_result['applied']} 条"
+                    )
+            except Exception as exc:
+                logger.warning(f"画像历史好感度批量合并初始化调用失败（忽略）：{exc}")
             logger.info("情绪中枢初始化成功")
 
         except Exception as exc:
@@ -173,6 +183,84 @@ class EmotionComponent(Component):
         except Exception as exc:
             logger.warning(f"构造情绪快照失败：{exc}")
             return EmotionSnapshot()
+
+    def get_recorded_user_state(
+        self, user_id: str, persona_id: str = "default"
+    ) -> Optional[UserEmotionState]:
+        """返回已落库的用户情绪状态；没有记录时返回 None（不构造默认态）。"""
+        if self._storage is None:
+            return None
+        try:
+            return self._storage.get_user(user_id, persona_id)
+        except Exception as exc:
+            logger.debug(f"读取用户情绪记录失败（忽略）：{user_id}, {exc}")
+            return None
+
+    def set_affection(
+        self, user_id: str, affection: float, persona_id: str = "default"
+    ) -> bool:
+        """手工设定用户好感度（情绪中枢是唯一写入点）。
+
+        供画像页的手工修正/管理员维护使用：只修改 ``affection``，保留双驱
+        与轮次等状态；值超出 0~100 会被钳制。
+        """
+        if not self._is_available or self._storage is None:
+            return False
+        try:
+            value = float(affection)
+        except (TypeError, ValueError):
+            return False
+        try:
+            user = self.get_user_state(user_id, persona_id)
+            user.affection = clamp(value, AFFECTION_MIN, AFFECTION_MAX)
+            user.last_update = time.time()
+            self._storage.upsert_user(user)
+            logger.info(
+                f"已手工设置用户好感度：user={user_id}, "
+                f"persona={persona_id}, value={user.affection:.2f}"
+            )
+            return True
+        except Exception as exc:
+            logger.warning(f"设置用户好感度失败：{exc}")
+            return False
+
+    async def merge_profile_favorability_once(self) -> Dict[str, Any]:
+        """一次性批量合并画像历史好感度（0.7/0.3，幂等、带备份）。"""
+        if not self._is_available or self._storage is None:
+            return {"applied": 0, "considered": 0, "skipped": "emotion_unavailable"}
+        try:
+            from ..config import get_config
+            from ..core import get_component_manager
+            from ..profile.storage import ProfileStorage
+            from .favorability_merge import merge_profile_favorability_once
+
+            config = get_config()
+            manager = get_component_manager()
+            profile_storage = manager.get_component("profile", ProfileStorage)
+            if not profile_storage or not getattr(
+                profile_storage, "is_available", False
+            ):
+                return {
+                    "applied": 0,
+                    "considered": 0,
+                    "skipped": "profile_unavailable",
+                }
+            return await merge_profile_favorability_once(
+                profile_storage,
+                self._storage,
+                data_dir=config.data_dir,
+                owned_by_emotion=bool(
+                    config.get("profile.favorability_owned_by_emotion", True)
+                ),
+            )
+        except Exception as exc:
+            logger.warning(f"画像好感度批量合并跳过/失败：{exc}")
+            return {
+                "applied": 0,
+                "considered": 0,
+                "skipped": "error",
+                "error": str(exc),
+            }
 
     # ------------------------------------------------------------------
     # 更新
@@ -550,6 +638,10 @@ class EmotionComponent(Component):
             config = get_config()
             if not bool(config.get("profile.favorability_owned_by_emotion", True)):
                 return
+            # 只在该用户尚无情绪记录时迁移；已落库记录（手工设定或批量
+            # 合并结果）不得被画像历史值覆盖。
+            if self.get_recorded_user_state(user_id, persona_id) is not None:
+                return
             from ..core import get_component_manager
             from ..profile.storage import ProfileStorage
 
@@ -563,6 +655,10 @@ class EmotionComponent(Component):
                 return
             user = self.get_user_state(user_id, persona_id)
             user.affection = clamp(value, AFFECTION_MIN, AFFECTION_MAX)
+            user.last_update = time.time()
+            # 必须落库：record_turn 随后会重新 get_user_state，未持久化的
+            # 临时默认态会被丢弃，画像历史好感度将静默丢失。
+            self._storage.upsert_user(user)
             logger.info(
                 f"好感度从画像迁移到情绪中枢：user={user_id} value={value:.2f}"
             )

@@ -224,6 +224,8 @@ class TestPersonas:
         assert data["success"] is True
         by_id = {goal["preset_id"]: goal for goal in data["goals"]}
         assert by_id["natural"]["display_name"] == "自然拟人"
+        assert "去鱼八股" in by_id["natural"]["text"]
+        assert "这个我认" in by_id["natural"]["text"]
         assert by_id["custom"]["text"] == ""
 
     @pytest.mark.asyncio

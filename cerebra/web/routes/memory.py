@@ -405,7 +405,7 @@ async def get_l3_graph():
         return jsonify({"success": False, "error": "L3 知识图谱不可用"}), 503
 
     if not node_id:
-        random_node = await l3_adapter.get_random_person_node()
+        random_node = await l3_adapter.get_random_person_node(group_id=group_id)
         if random_node:
             node_id = random_node["id"]
         else:
@@ -477,6 +477,72 @@ async def get_l3_graph():
     )
 
 
+async def list_l3_sessions():
+    """列出 L3 图谱会话范围（群聊 + 私聊）。
+
+    群聊列表保留画像中的全部群聊并合并图谱中出现的群聊；私聊会话从
+    图谱节点归属推断为 ``private:<user_id>``，标题优先取画像昵称。
+    """
+    manager = get_component_manager()
+    l3_adapter = manager.get_component("l3_kg", L3KGAdapter)
+
+    if not l3_adapter or not l3_adapter.is_available:
+        return jsonify({"success": False, "error": "L3 知识图谱不可用"}), 503
+
+    scopes = await l3_adapter.list_session_scopes()
+    sessions: list[dict] = []
+
+    profile_storage = manager.get_component("profile", ProfileStorage)
+    group_names: dict[str, str] = {}
+    if profile_storage and profile_storage.is_available:
+        try:
+            for item in await profile_storage.list_groups():
+                gid = str(item.get("group_id") or "").strip()
+                if gid:
+                    group_names[gid] = str(item.get("group_name") or "")
+        except Exception as e:
+            logger.warning(f"获取群聊画像列表失败（忽略）：{e}")
+
+    group_ids = list(dict.fromkeys([*group_names, *scopes.get("groups", [])]))
+    for gid in group_ids:
+        sessions.append(
+            {
+                "session_id": gid,
+                "session_type": "group",
+                "title": group_names.get(gid) or gid,
+            }
+        )
+
+    l1_buffer = manager.get_component("l1_buffer", L1Buffer)
+    for uid in scopes.get("private_users", []):
+        name = ""
+        if profile_storage and profile_storage.is_available:
+            try:
+                profile = await profile_storage.get_user_profile(uid, "default")
+                if profile and getattr(profile, "user_name", ""):
+                    name = profile.user_name
+            except Exception as e:
+                logger.debug(f"获取私聊用户画像失败（忽略）：{uid}, {e}")
+        if not name and l1_buffer and l1_buffer.is_available:
+            try:
+                display = get_private_queue_display(
+                    l1_buffer, f"{PRIVATE_SESSION_PREFIX}{uid}"
+                )
+                name = str(display.get("group_name") or "")
+            except Exception:
+                name = ""
+        sessions.append(
+            {
+                "session_id": f"{PRIVATE_SESSION_PREFIX}{uid}",
+                "session_type": "private",
+                "user_id": uid,
+                "title": f"私聊 · {name or uid}",
+            }
+        )
+
+    return jsonify({"success": True, "sessions": sessions})
+
+
 async def get_l2_stats():
     manager = get_component_manager()
     l2_retriever = manager.get_component("l2_memory", L2MemoryAdapter)
@@ -504,6 +570,7 @@ async def get_l3_stats():
 async def search_l3_nodes():
     keyword = request.args.get("keyword", "")
     limit = request.args.get("limit", default=20, type=int)
+    group_id = request.args.get("group_id")
 
     if not keyword:
         return jsonify({"success": False, "error": "搜索关键词不能为空"}), 400
@@ -516,7 +583,7 @@ async def search_l3_nodes():
     if not l3_adapter or not l3_adapter.is_available:
         return jsonify({"success": False, "error": "L3 知识图谱不可用"}), 503
 
-    nodes = await l3_adapter.search_nodes(keyword, limit)
+    nodes = await l3_adapter.search_nodes(keyword, limit, group_id=group_id)
 
     logger.info(
         f"搜索L3节点成功：关键词='{keyword[:20]}', 结果数={len(nodes)}"
@@ -528,6 +595,7 @@ async def search_l3_nodes():
 async def search_l3_edges():
     keyword = request.args.get("keyword", "")
     limit = request.args.get("limit", default=20, type=int)
+    group_id = request.args.get("group_id")
 
     if not keyword:
         return jsonify({"success": False, "error": "搜索关键词不能为空"}), 400
@@ -540,7 +608,7 @@ async def search_l3_edges():
     if not l3_adapter or not l3_adapter.is_available:
         return jsonify({"success": False, "error": "L3 知识图谱不可用"}), 503
 
-    edges = await l3_adapter.search_edges(keyword, limit)
+    edges = await l3_adapter.search_edges(keyword, limit, group_id=group_id)
 
     logger.info(f"搜索L3边成功：关键词='{keyword}', 结果数={len(edges)}")
 
@@ -654,7 +722,7 @@ async def list_l3_edges():
         return jsonify({"success": False, "error": "L3 知识图谱不可用"}), 503
 
     if keyword:
-        edges = await l3_adapter.search_edges(keyword, limit)
+        edges = await l3_adapter.search_edges(keyword, limit, group_id=group_id)
     else:
         edges = await l3_adapter.get_all_edges(limit, group_id=group_id)
 
@@ -740,6 +808,7 @@ def register_memory_routes(context) -> None:
         (f"{prefix}/l1/queues", list_l1_queues, ["GET"], "获取 L1 队列列表"),
         (f"{prefix}/l3/graph", get_l3_graph, ["GET"], "获取 L3 图谱数据"),
         (f"{prefix}/l3/stats", get_l3_stats, ["GET"], "获取 L3 图谱统计"),
+        (f"{prefix}/l3/sessions", list_l3_sessions, ["GET"], "获取 L3 图谱会话范围"),
         (f"{prefix}/l3/search/nodes", search_l3_nodes, ["GET"], "搜索 L3 节点"),
         (f"{prefix}/l3/search/edges", search_l3_edges, ["GET"], "搜索 L3 边"),
         (f"{prefix}/l3/nodes", list_l3_nodes, ["GET"], "获取 L3 节点列表"),

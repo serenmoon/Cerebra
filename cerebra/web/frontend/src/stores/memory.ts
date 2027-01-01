@@ -40,7 +40,7 @@ export const useMemoryStore = defineStore('memory', () => {
   const l3Filters = ref<L3Filters>({
     nodeTypes: [],
     relationTypes: [],
-    groupId: null,
+    sessionId: null,
     minConfidence: 0,
   })
   // 导航历史：已展开的节点 ID 栈
@@ -69,7 +69,8 @@ export const useMemoryStore = defineStore('memory', () => {
     const nodes = l3Graph.value.nodes.filter((n) => {
       if (typeFilterActive && !allowedNodeTypes.has(n.label)) return false
       if (n.confidence < f.minConfidence) return false
-      if (f.groupId && n.group_id !== f.groupId) return false
+      // 私聊会话由后端按节点归属过滤（节点 group_id 可能为空桶），前端不再二次比较
+      if (f.sessionId && !f.sessionId.startsWith('private:') && n.group_id !== f.sessionId) return false
       return true
     })
     const nodeIds = new Set(nodes.map((n) => n.id))
@@ -153,7 +154,7 @@ export const useMemoryStore = defineStore('memory', () => {
         node_id: nodeId,
         depth: l3Depth.value,
         max_nodes: l3MaxNodes.value,
-        group_id: l3Filters.value.groupId || undefined,
+        group_id: l3Filters.value.sessionId || undefined,
       })
       l3Graph.value = {
         nodes: response.nodes || [],
@@ -243,9 +244,9 @@ export const useMemoryStore = defineStore('memory', () => {
     l3Filters.value.minConfidence = v
   }
 
-  const setGroupFilter = (groupId: string | null) => {
-    l3Filters.value.groupId = groupId
-    // 清空已加载的节点/边列表，下次切换到对应 tab 时会带新 group_id 重新拉取
+  const setSessionFilter = (sessionId: string | null) => {
+    l3Filters.value.sessionId = sessionId
+    // 清空已加载的节点/边列表，下次切换到对应 tab 时会带新会话范围重新拉取
     l3Nodes.value = []
     l3Edges.value = []
   }
@@ -254,7 +255,7 @@ export const useMemoryStore = defineStore('memory', () => {
     l3Filters.value = {
       nodeTypes: [],
       relationTypes: [],
-      groupId: null,
+      sessionId: null,
       minConfidence: 0,
     }
   }
@@ -353,8 +354,8 @@ export const useMemoryStore = defineStore('memory', () => {
     
     try {
       const [nodes, edges] = await Promise.all([
-        memoryApi.searchL3Nodes(keyword),
-        memoryApi.searchL3Edges(keyword)
+        memoryApi.searchL3Nodes(keyword, 20, l3Filters.value.sessionId || undefined),
+        memoryApi.searchL3Edges(keyword, 20, l3Filters.value.sessionId || undefined)
       ])
       l3SearchResults.value = { nodes, edges }
     } catch (error) {
@@ -374,7 +375,7 @@ export const useMemoryStore = defineStore('memory', () => {
     l3NodesLoading.value = true
     l3NodesKeyword.value = keyword || ''
     try {
-      l3Nodes.value = await memoryApi.getL3Nodes(100, keyword, l3Filters.value.groupId || undefined)
+      l3Nodes.value = await memoryApi.getL3Nodes(100, keyword, l3Filters.value.sessionId || undefined)
     } catch (error) {
       console.error('获取L3节点列表失败:', error)
       l3Nodes.value = []
@@ -387,7 +388,7 @@ export const useMemoryStore = defineStore('memory', () => {
     l3EdgesLoading.value = true
     l3EdgesKeyword.value = keyword || ''
     try {
-      l3Edges.value = await memoryApi.getL3Edges(100, keyword, l3Filters.value.groupId || undefined)
+      l3Edges.value = await memoryApi.getL3Edges(100, keyword, l3Filters.value.sessionId || undefined)
     } catch (error) {
       console.error('获取L3关系列表失败:', error)
       l3Edges.value = []
@@ -467,7 +468,7 @@ export const useMemoryStore = defineStore('memory', () => {
     toggleNodeTypeFilter,
     toggleRelationTypeFilter,
     setMinConfidence,
-    setGroupFilter,
+    setSessionFilter,
     resetFilters,
     clearL2Results,
     fetchLatestL2Memories,

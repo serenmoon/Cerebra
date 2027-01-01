@@ -85,21 +85,21 @@
           图谱控制
         </div>
 
-        <!-- 群聊过滤 -->
+        <!-- 会话过滤（群聊 + 私聊） -->
         <div class="mb-3">
-          <span class="text-caption text-medium-emphasis">群聊范围</span>
+          <span class="text-caption text-medium-emphasis">会话范围</span>
           <v-select
-            :model-value="groupId"
-            :items="groupOptions"
+            :model-value="sessionId"
+            :items="sessionOptions"
             item-title="title"
             item-value="value"
             variant="outlined"
             density="compact"
             hide-details
             clearable
-            placeholder="全部群聊"
+            placeholder="全部会话"
             class="mt-1"
-            @update:model-value="(v: string | null) => emit('update:groupId', v ?? null)"
+            @update:model-value="(v: string | null) => emit('update:sessionId', v ?? null)"
           />
         </div>
 
@@ -310,6 +310,7 @@ import type {
   L3LayoutType,
   L3SearchNodeResult,
   L3SearchEdgeResult,
+  L3SessionOption,
 } from '@/types'
 import {
   getNodeIcon,
@@ -335,8 +336,8 @@ const props = defineProps<{
   searchResults: { nodes: L3SearchNodeResult[]; edges: L3SearchEdgeResult[] }
   searchLoading: boolean
   searchKeyword: string
-  groupId: string | null
-  groups: { group_id: string; group_name?: string }[]
+  sessionId: string | null
+  sessions: L3SessionOption[]
 }>()
 
 const emit = defineEmits<{
@@ -346,7 +347,7 @@ const emit = defineEmits<{
   'update:maxNodes': [maxNodes: number]
   'update:layout': [layout: L3LayoutType]
   'update:minConfidence': [v: number]
-  'update:groupId': [groupId: string | null]
+  'update:sessionId': [sessionId: string | null]
   'toggle-node-type': [type: string]
   'toggle-relation-type': [type: string]
   'reset-filters': []
@@ -367,11 +368,11 @@ const hasResults = computed(
   () => props.searchResults.nodes.length > 0 || props.searchResults.edges.length > 0
 )
 
-// 群聊下拉选项：将后端 group 列表映射为 { title, value }
-const groupOptions = computed(() =>
-  props.groups.map((g) => ({
-    title: g.group_name || g.group_id,
-    value: g.group_id,
+// 会话下拉选项：群聊使用群名，私聊由后端提供「私聊 · 昵称/ID」标题
+const sessionOptions = computed(() =>
+  props.sessions.map((s) => ({
+    title: s.title || s.session_id,
+    value: s.session_id,
   }))
 )
 

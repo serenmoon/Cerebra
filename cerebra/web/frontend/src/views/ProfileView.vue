@@ -429,19 +429,22 @@
                                 </v-chip>
                                 <v-spacer />
                                 <span class="text-h6 font-weight-bold" :class="`text-${favorabilityColor}`">
-                                  {{ Math.round(profileStore.currentUserProfile.favorability ?? 0) }}
+                                  {{ favorabilityDisplay }}
                                 </span>
                                 <span class="text-caption text-medium-emphasis ml-1">/ 100</span>
                                 <v-btn icon="mdi-pencil" variant="text" size="x-small" class="ml-2"
                                        @click="startEditUserField('favorability')" />
                               </div>
                               <v-progress-linear
-                                :model-value="profileStore.currentUserProfile.favorability ?? 0"
+                                :model-value="favorabilityValue"
                                 :color="favorabilityColor"
                                 height="10"
                                 rounded
                                 class="mt-2"
                               />
+                              <div v-if="profileStore.currentUserProfile.favorability_source === 'emotion'" class="text-caption text-medium-emphasis mt-1">
+                                由情绪中枢统一维护（与「大脑状态 → 情绪中枢」同源）
+                              </div>
                             </div>
                           </div>
                         </v-card-text>
@@ -902,8 +905,15 @@ const filteredUserList = computed(() => {
   )
 })
 
+const favorabilityValue = computed(() => {
+  const raw = Number(profileStore.currentUserProfile?.favorability ?? 0)
+  return Number.isFinite(raw) ? Math.max(0, Math.min(100, raw)) : 0
+})
+
+const favorabilityDisplay = computed(() => favorabilityValue.value.toFixed(1))
+
 const favorabilityLevel = computed(() => {
-  const v = profileStore.currentUserProfile?.favorability ?? 0
+  const v = favorabilityValue.value
   if (v < 20) return '陌生'
   if (v < 40) return '认识'
   if (v < 60) return '熟悉'
@@ -912,7 +922,7 @@ const favorabilityLevel = computed(() => {
 })
 
 const favorabilityColor = computed(() => {
-  const v = profileStore.currentUserProfile?.favorability ?? 0
+  const v = favorabilityValue.value
   if (v < 20) return 'grey'
   if (v < 40) return 'blue-grey'
   if (v < 60) return 'info'

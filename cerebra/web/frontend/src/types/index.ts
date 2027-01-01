@@ -273,8 +273,16 @@ export type L3LayoutType = 'force' | 'dagre' | 'radial' | 'concentric'
 export interface L3Filters {
   nodeTypes: string[]          // 选中的节点类型（空=全部）
   relationTypes: string[]      // 选中的关系类型（空=全部）
-  groupId: string | null       // 群组过滤
+  sessionId: string | null     // 会话范围：群聊ID 或 private:<user_id>（空=全部会话）
   minConfidence: number        // 最低置信度阈值
+}
+
+// L3 图谱会话范围选项
+export interface L3SessionOption {
+  session_id: string
+  session_type: 'group' | 'private'
+  title: string
+  user_id?: string
 }
 
 export interface L3SearchNodeResult {
@@ -361,6 +369,7 @@ export interface UserProfile {
   communication_style?: string
   emotional_baseline?: string
   favorability?: number
+  favorability_source?: 'emotion' | 'profile' | string
   bot_relationship?: string
   important_dates?: Array<{ date: string; description: string }>
   taboo_topics?: string[]

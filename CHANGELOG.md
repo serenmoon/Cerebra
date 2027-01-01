@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 （暂无）
 
+## [1.6.0] - 2027-01-01
+
+**L3 图谱会话范围（含私聊）、画像好感度统一与历史合并、自然拟人去鱼八股。**
+
+### 新增
+
+- L3 图谱筛选「群聊范围」改为「会话范围」，并新增私聊会话：后端新增 `GET /memory/l3/sessions`，合并群聊画像与图谱中出现的群聊，从 L3 节点（`private:<user_id>` 会话键，以及历史私聊空桶的 `properties.user_id` / `active_users` / `group_ids`）推断私聊会话；L3 图谱、节点/关系列表与搜索支持 `group_id=private:<user_id>` 过滤，随机主节点也按当前会话范围选择。
+- 前端 L3 图谱侧栏文案与交互更新为「会话范围 / 全部会话」，下拉同时展示群聊与「私聊 · 昵称/ID」；重新构建 `pages/cerebra`。
+
+### 变更
+
+- 人格自迭代「自然拟人」预设加入「去鱼八股（去 AI 味）」规则：在原有减少模板感/机器腔的约束上，补充“输出是指代，不是解释”、情绪用语气词与具体意象表达、避免自我表功与极端自指等正向原则，并禁止认领接话、比重量、定调收尾、降维断言、顿号三连排比/破折号补充解释等 AI 腔句式。规则参考 [human-speak-prompt](https://github.com/lattes3690/human-speak-prompt)（MIT）与 [agents.ci 帖子](https://agents.ci/index.php?a=topic&id=498)。
+- 目标预设版本 `GOAL_PRESET_VERSION` 由 1 递增为 2；历史 Revision 已保存各自的目标快照，不回溯改写。
+
+### 修复
+
+- 修复画像页好感度与情绪中枢不统一：`favorability_owned_by_emotion=true`（默认）时，画像接口读取并展示 `emotion.affection`（新增 `favorability_source` 标识来源），画像页编辑好感度写回情绪中枢唯一写入点；画像页改为一位小数展示，与「大脑状态 → 情绪中枢」保持同源。
+- 修复 `EmotionComponent._seed_affection_from_profile()` 两处静默失效：补齐 `AFFECTION_MIN/MAX` 导入并将迁移结果持久化到 `emotion.db`，老用户画像历史好感度在首次对话时能够真正迁入情绪中枢。
+
+### 迁移
+
+- 新增一次性历史好感度批量合并 `favorability_merge_v1`：情绪中枢初始化时扫描「画像 `favorability > 0` 且情绪中枢已有记录」的用户，按 `emotion × 0.7 + profile × 0.3` 原子更新 `emotion_user.affection`（保留两位小数并钳制 0–100），不修改画像 KV、双驱与轮次。迁移前写入 `<data_dir>/emotion/favorability_merge_backup_<ns>.json` 与数据库表 `emotion_favorability_merge_backup`；完成标记 `emotion_meta.favorability_merge_v1` 保证幂等，失败时整个事务回滚。回滚可执行 `python scripts/rollback_favorability_merge.py --emotion-db <.../emotion/emotion.db> [--dry-run]`（或调用 `EmotionStorage.rollback_favorability_merge()`）；回滚后标记置为 `rolled_back`，不会在下次启动被自动重合并。
+
+### Verified
+
+- 守卫测试：**62/62**；`tests/persona_evolution` + 人格迭代 Web 路由：**389 passed**；编译检查通过
+- 守卫测试：**63/63**；L3 会话范围（适配器 + 路由）：**122 passed**；`tests/web` + `tests/tools`：**283 passed**；前端 `npm run build:check` 通过、`npm run test:run` 64 passed；编译检查通过
+- 守卫测试：**64/64**；`tests/emotion` + 画像好感度路由：**11 passed**；`tests/profile` 相关回归通过；前端 `npm run build:check` 通过、`npm run test:run` 64 passed；编译检查通过
+- 守卫测试：**65/65**；`tests/emotion` + `tests/profile` + 画像好感度路由 + 生命周期集成：**139 passed**；回滚脚本 dry-run/实际恢复冒烟通过；编译检查通过
+
 ## [1.5.0] - 2026-12-21
 
 **主动回复接入 AstrBot「判断」模型，并修复人格自迭代失败循环。**

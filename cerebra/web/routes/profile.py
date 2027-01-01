@@ -7,7 +7,9 @@
 """
 
 from quart import jsonify, request
+from ...config import get_config
 from ...core import get_component_manager, get_logger
+from ...emotion import EmotionComponent
 from ...profile.models import profile_to_dict
 from ...profile.storage import ProfileStorage
 from typing import Any, Optional, Tuple
@@ -39,6 +41,47 @@ def handle_exception(e: Exception, operation: str) -> Tuple[Any, int]:
         error_msg = "服务器内部错误"
 
     return jsonify({"success": False, "error": error_msg}), 500
+
+
+def _favorability_owned_by_emotion() -> bool:
+    """好感度是否由情绪中枢统一维护（默认 true）。"""
+    try:
+        return bool(get_config().get("profile.favorability_owned_by_emotion", True))
+    except Exception:
+        return True
+
+
+def _get_emotion_component(manager) -> Optional[EmotionComponent]:
+    if manager is None:
+        return None
+    try:
+        component = manager.get_component("emotion", EmotionComponent)
+    except Exception:
+        return None
+    if component is None or not getattr(component, "is_available", False):
+        return None
+    return component
+
+
+def _apply_effective_favorability(
+    profile_data: dict, user_id: str, persona_id: str
+) -> None:
+    """把画像返回中的好感度统一为情绪中枢的当前值（若已有情绪记录）。
+
+    画像侧 favorability 仅在情绪中枢不可用、归属开关关闭或用户尚无情绪
+    记录时作为回退展示；一旦情绪中枢有记录，它就是唯一权威值。
+    """
+    profile_data["favorability_source"] = "profile"
+    if not _favorability_owned_by_emotion():
+        return
+    emotion = _get_emotion_component(get_component_manager())
+    if emotion is None:
+        return
+    state = emotion.get_recorded_user_state(user_id, persona_id)
+    if state is None:
+        return
+    profile_data["favorability"] = round(float(state.affection), 2)
+    profile_data["favorability_source"] = "emotion"
 
 
 async def get_group_profile():
@@ -114,6 +157,7 @@ async def get_user_profile():
             return jsonify({"success": True, "profile": {}})
 
         profile_data = profile_to_dict(profile)
+        _apply_effective_favorability(profile_data, user_id, persona_id)
 
         logger.info(f"获取用户画像成功：user_id={user_id}, group_id={group_id}")
 
@@ -139,6 +183,30 @@ async def update_user_profile():
         profile_storage, error = get_profile_storage()
         if error:
             return error
+
+        # 好感度归属情绪中枢时，手工编辑必须写入情绪中枢（唯一写入点），
+        # 否则画像页修改的只是已经停止演化的历史字段，两个页面会继续不一致。
+        if data.get("favorability") is not None and _favorability_owned_by_emotion():
+            try:
+                value = float(data["favorability"])
+            except (TypeError, ValueError):
+                return jsonify({"success": False, "error": "好感度必须为数字"}), 400
+            if value < 0 or value > 100:
+                return (
+                    jsonify(
+                        {"success": False, "error": "好感度需在 0-100 之间"}
+                    ),
+                    400,
+                )
+            data["favorability"] = value
+            emotion = _get_emotion_component(get_component_manager())
+            if emotion is not None and not emotion.set_affection(
+                user_id, value, persona_id
+            ):
+                return (
+                    jsonify({"success": False, "error": "更新情绪中枢好感度失败"}),
+                    500,
+                )
 
         success = await profile_storage.update_user_profile(
             user_id=user_id,

@@ -70,15 +70,15 @@
             :search-results="memoryStore.l3SearchResults"
             :search-loading="memoryStore.l3SearchLoading"
             :search-keyword="memoryStore.l3SearchKeyword"
-            :group-id="memoryStore.l3Filters.groupId"
-            :groups="groups"
+            :session-id="memoryStore.l3Filters.sessionId"
+            :sessions="sessions"
             @search="handleSearch"
             @clear-search="handleClearSearch"
             @update:depth="handleDepthChange"
             @update:max-nodes="handleMaxNodesChange"
             @update:layout="handleLayoutChange"
             @update:min-confidence="handleMinConfidenceChange"
-            @update:group-id="handleGroupChange"
+            @update:session-id="handleSessionChange"
             @toggle-node-type="memoryStore.toggleNodeTypeFilter"
             @toggle-relation-type="memoryStore.toggleRelationTypeFilter"
             @reset-filters="memoryStore.resetFilters"
@@ -182,9 +182,9 @@ import L3Sidebar from '@/components/l3/L3Sidebar.vue'
 import L3NodeDrawer from '@/components/l3/L3NodeDrawer.vue'
 import L3NodeListPanel from '@/components/l3/L3NodeListPanel.vue'
 import L3EdgeListPanel from '@/components/l3/L3EdgeListPanel.vue'
-import { getGroupList } from '@/api/profile'
+import { getL3Sessions } from '@/api/memory'
 import { useIsolationStatus } from '@/composables/useIsolationStatus'
-import type { KGNode, KGEdge, L3LayoutType, L3EdgeDetail } from '@/types'
+import type { KGNode, KGEdge, L3LayoutType, L3EdgeDetail, L3SessionOption } from '@/types'
 
 const memoryStore = useMemoryStore()
 const { status, error, errorType, refreshState } = useComponentState('l3_kg')
@@ -193,19 +193,15 @@ const { status: isolationStatus } = useIsolationStatus()
 const activeTab = ref('graph')
 const canvasRef = ref<InstanceType<typeof L3GraphCanvas> | null>(null)
 
-// 群聊列表：供侧边栏群聊过滤下拉使用
-const groups = ref<{ group_id: string; group_name?: string }[]>([])
+// 会话列表：供侧边栏会话范围下拉使用（群聊 + 私聊）
+const sessions = ref<L3SessionOption[]>([])
 
-const fetchGroups = async () => {
+const fetchSessions = async () => {
   try {
-    const list = await getGroupList()
-    groups.value = (list || []).map((g: any) => ({
-      group_id: g.group_id,
-      group_name: g.group_name,
-    }))
+    sessions.value = await getL3Sessions()
   } catch (e) {
-    console.error('获取群聊列表失败:', e)
-    groups.value = []
+    console.error('获取会话列表失败:', e)
+    sessions.value = []
   }
 }
 
@@ -266,11 +262,14 @@ const handleMinConfidenceChange = (v: number) => {
   memoryStore.setMinConfidence(v)
 }
 
-// 群聊过滤变更：若当前主节点不属于目标群则后端随机选一个，否则保留主节点
-const handleGroupChange = (groupId: string | null) => {
-  memoryStore.setGroupFilter(groupId)
+// 会话范围变更：若当前主节点不属于目标会话则后端随机选一个，否则保留主节点
+const handleSessionChange = (sessionId: string | null) => {
+  memoryStore.setSessionFilter(sessionId)
   const currentNode = memoryStore.l3StartNode
-  const keepMain = !!currentNode && (!groupId || currentNode.group_id === groupId)
+  const isPrivateScope = !!sessionId && sessionId.startsWith('private:')
+  const keepMain =
+    !!currentNode &&
+    (!sessionId || (!isPrivateScope && currentNode.group_id === sessionId))
   if (keepMain) {
     memoryStore.refreshL3Graph()
   } else {
@@ -384,6 +383,7 @@ watch(activeTab, (tab) => {
 })
 
 const handleRefresh = () => {
+  fetchSessions()
   if (activeTab.value === 'graph') {
     loadGraph()
     memoryStore.fetchL3Stats()
@@ -397,7 +397,7 @@ const handleRefresh = () => {
 onMounted(() => {
   loadGraph()
   memoryStore.fetchL3Stats()
-  fetchGroups()
+  fetchSessions()
   window.addEventListener('iris:refresh', handleRefresh)
 })
 

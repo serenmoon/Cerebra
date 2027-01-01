@@ -1,4 +1,5 @@
 import { apiGet, apiPost } from './request'
+import type { L3SessionOption } from '@/types'
 
 interface ApiBaseResponse {
   success: boolean
@@ -177,6 +178,12 @@ export async function updateL2Entry(
   checkSuccess(response, '更新L2记忆失败')
 }
 
+export async function getL3Sessions(): Promise<L3SessionOption[]> {
+  const response = await apiGet<any>('memory/l3/sessions')
+  checkSuccess(response, '获取L3会话列表失败')
+  return response.sessions || []
+}
+
 export async function getL3Graph(params?: {
   node_id?: string
   depth?: number
@@ -209,38 +216,46 @@ export async function getL3Stats(): Promise<{
   )
 }
 
-export async function searchL3Nodes(keyword: string, limit: number = 20): Promise<any[]> {
-  const response = await apiGet<any>('memory/l3/search/nodes', { keyword, limit })
+export async function searchL3Nodes(keyword: string, limit: number = 20, sessionId?: string): Promise<any[]> {
+  const params: Record<string, any> = { keyword, limit }
+  if (sessionId) {
+    params.group_id = sessionId
+  }
+  const response = await apiGet<any>('memory/l3/search/nodes', params)
   checkSuccess(response, '搜索节点失败')
   return response.nodes || []
 }
 
-export async function searchL3Edges(keyword: string, limit: number = 20): Promise<any[]> {
-  const response = await apiGet<any>('memory/l3/search/edges', { keyword, limit })
+export async function searchL3Edges(keyword: string, limit: number = 20, sessionId?: string): Promise<any[]> {
+  const params: Record<string, any> = { keyword, limit }
+  if (sessionId) {
+    params.group_id = sessionId
+  }
+  const response = await apiGet<any>('memory/l3/search/edges', params)
   checkSuccess(response, '搜索边失败')
   return response.edges || []
 }
 
-export async function getL3Nodes(limit: number = 100, keyword?: string, groupId?: string): Promise<any[]> {
+export async function getL3Nodes(limit: number = 100, keyword?: string, sessionId?: string): Promise<any[]> {
   const params: Record<string, any> = { limit }
   if (keyword) {
     params.keyword = keyword
   }
-  if (groupId) {
-    params.group_id = groupId
+  if (sessionId) {
+    params.group_id = sessionId
   }
   const response = await apiGet<any>('memory/l3/nodes', params)
   checkSuccess(response, '获取L3节点列表失败')
   return response.nodes || []
 }
 
-export async function getL3Edges(limit: number = 100, keyword?: string, groupId?: string): Promise<any[]> {
+export async function getL3Edges(limit: number = 100, keyword?: string, sessionId?: string): Promise<any[]> {
   const params: Record<string, any> = { limit }
   if (keyword) {
     params.keyword = keyword
   }
-  if (groupId) {
-    params.group_id = groupId
+  if (sessionId) {
+    params.group_id = sessionId
   }
   const response = await apiGet<any>('memory/l3/edges', params)
   checkSuccess(response, '获取L3关系列表失败')

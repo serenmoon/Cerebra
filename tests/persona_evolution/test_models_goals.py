@@ -123,3 +123,39 @@ class TestGoalPresets:
         snapshot = build_goal_snapshot("no_such_preset", custom_goal="目标X")
         assert snapshot["preset_id"] == "custom"
         assert snapshot["text"] == "目标X"
+
+    def test_natural_preset_includes_de_ai_flavor_rules(self):
+        """自然拟人预设必须包含去鱼八股（去 AI 味）正向原则与禁用清单。"""
+        text = GOAL_PRESETS["natural"].text
+        assert "去鱼八股" in text
+        assert "去 AI 味" in text
+        # 正向说人话原则（来自 human-speak-prompt 的指代/虚实/情绪表达）
+        assert "你输出的是指代，不是解释" in text
+        for phrase in ("语气词", "意象", "自我表功", "极端自指", "明确目的"):
+            assert phrase in text, f"缺少去鱼八股正向原则：{phrase}"
+        # agents.ci 五类禁用清单的代表性样本
+        for phrase in (
+            "这个我认",
+            "这话我记下了",
+            "比刚才稳",
+            "你自己掂量",
+            "你看这样行吗",
+            "不是……而是……",
+            "说白了",
+            "先说结论",
+            "手术刀般精准",
+            "顿号三连排比",
+            "破折号",
+            "元评论句",
+        ):
+            assert phrase in text, f"缺少鱼八股禁用项：{phrase}"
+        # 原有角色稳定性约束不得被替换掉
+        assert "保持角色身份与人格设定稳定不变" in text
+
+    def test_natural_snapshot_carries_de_ai_rules_and_version(self):
+        snapshot = build_goal_snapshot("natural")
+        assert snapshot["preset_id"] == "natural"
+        assert snapshot["preset_version"] == GOAL_PRESET_VERSION
+        assert GOAL_PRESET_VERSION >= 2
+        assert "去鱼八股" in snapshot["text"]
+        assert "这个我认" in snapshot["text"]

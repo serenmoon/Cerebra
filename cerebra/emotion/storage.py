@@ -23,7 +23,7 @@ from .models import SelfState, UserEmotionState
 
 logger = get_logger("emotion.storage")
 
-_SCHEMA_VERSION = 2
+_SCHEMA_VERSION = 3
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS emotion_self (
@@ -62,6 +62,21 @@ CREATE TABLE IF NOT EXISTS emotion_user_alias_backup (
     persona_id TEXT NOT NULL,
     state_json TEXT NOT NULL,
     merged_at REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS emotion_meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS emotion_favorability_merge_backup (
+    user_id TEXT NOT NULL,
+    persona_id TEXT NOT NULL,
+    old_affection REAL NOT NULL,
+    profile_favorability REAL NOT NULL,
+    new_affection REAL NOT NULL,
+    merged_at REAL NOT NULL,
+    PRIMARY KEY (user_id, persona_id)
 );
 """
 
@@ -360,6 +375,103 @@ class EmotionStorage:
             self._db.rollback()
             raise
         return merged
+
+    # ------------------------------------------------------------------
+    # 一次性迁移元数据与备份
+    # ------------------------------------------------------------------
+
+    def get_meta(self, key: str) -> Optional[str]:
+        """读取迁移元数据（不存在返回 None）。"""
+        if self._db is None:
+            return None
+        row = self._db.execute(
+            "SELECT value FROM emotion_meta WHERE key = ?", (key,)
+        ).fetchone()
+        return str(row["value"]) if row is not None else None
+
+    def apply_favorability_merge(
+        self,
+        updates: list[Dict],
+        marker_key: str,
+        marker_value: str,
+    ) -> int:
+        """原子应用画像好感度批量合并，并写入旧值备份与完成标记。
+
+        每项包含 user_id / persona_id / old_affection /
+        profile_favorability / new_affection；只修改 affection 列。任何异常
+        都会回滚整个事务（含备份与标记），可安全重试。
+        """
+        if self._db is None:
+            return 0
+        applied = 0
+        try:
+            now = time.time()
+            for item in updates:
+                user_id = str(item["user_id"])
+                persona_id = str(item["persona_id"])
+                cur = self._db.execute(
+                    "UPDATE emotion_user SET affection = ? "
+                    "WHERE user_id = ? AND persona_id = ?",
+                    (item["new_affection"], user_id, persona_id),
+                )
+                if cur.rowcount:
+                    self._db.execute(
+                        "INSERT OR REPLACE INTO emotion_favorability_merge_backup "
+                        "(user_id, persona_id, old_affection, profile_favorability, "
+                        "new_affection, merged_at) VALUES (?, ?, ?, ?, ?, ?)",
+                        (
+                            user_id,
+                            persona_id,
+                            item["old_affection"],
+                            item["profile_favorability"],
+                            item["new_affection"],
+                            now,
+                        ),
+                    )
+                    applied += 1
+            self._db.execute(
+                "INSERT OR REPLACE INTO emotion_meta (key, value) VALUES (?, ?)",
+                (marker_key, marker_value),
+            )
+            self._db.commit()
+            return applied
+        except Exception:
+            self._db.rollback()
+            raise
+
+    def rollback_favorability_merge(
+        self, marker_key: str, marker_value: str
+    ) -> int:
+        """按备份表恢复合并前的好感度。
+
+        保留备份表与完成标记（标记改为 rolled_back 状态），避免下次启动
+        自动合并又把回滚覆盖掉；恢复后若又发生新的情绪演化，再次回滚会
+        写回最早的旧值，请按需手工处理。
+        """
+        if self._db is None:
+            return 0
+        try:
+            rows = self._db.execute(
+                "SELECT user_id, persona_id, old_affection "
+                "FROM emotion_favorability_merge_backup"
+            ).fetchall()
+            restored = 0
+            for row in rows:
+                cur = self._db.execute(
+                    "UPDATE emotion_user SET affection = ? "
+                    "WHERE user_id = ? AND persona_id = ?",
+                    (row["old_affection"], row["user_id"], row["persona_id"]),
+                )
+                restored += cur.rowcount or 0
+            self._db.execute(
+                "INSERT OR REPLACE INTO emotion_meta (key, value) VALUES (?, ?)",
+                (marker_key, marker_value),
+            )
+            self._db.commit()
+            return restored
+        except Exception:
+            self._db.rollback()
+            raise
 
 
 def _row_to_user(row: sqlite3.Row) -> UserEmotionState:
